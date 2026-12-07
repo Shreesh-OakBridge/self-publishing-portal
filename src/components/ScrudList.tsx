@@ -10,7 +10,7 @@ import { SERVICE_ICON_NAMES, resolveServiceIcon } from '../lib/serviceIcons';
 export interface ScrudField<T> {
   key: keyof T & string;
   label: string;
-  type: 'text' | 'textarea' | 'boolean' | 'icon' | 'select';
+  type: 'text' | 'textarea' | 'number' | 'boolean' | 'icon' | 'select';
   options?: string[];
   placeholder?: string;
   help?: string;
@@ -62,7 +62,7 @@ export default function ScrudList<T extends object>({
   const [error, setError] = useState('');
 
   const hasEnabled = fields.some((f) => f.key === 'enabled' && f.type === 'boolean');
-  const listFields = fields.filter((f) => (f.list ?? (f.type === 'text' || f.type === 'select')) && f.key !== 'enabled');
+  const listFields = fields.filter((f) => (f.list ?? (f.type === 'text' || f.type === 'select' || f.type === 'number')) && f.key !== 'enabled');
 
   // Search across every text-like field.
   const visible = useMemo(() => {
@@ -169,6 +169,15 @@ export default function ScrudList<T extends object>({
                   value={String(v ?? '')}
                   placeholder={f.placeholder}
                   onChange={(e) => setDraft(f.key, e.target.value)}
+                />
+              )}
+              {f.type === 'number' && (
+                <input
+                  type="number"
+                  className={input}
+                  value={Number.isFinite(Number(v)) ? Number(v) : 0}
+                  placeholder={f.placeholder}
+                  onChange={(e) => setDraft(f.key, Number(e.target.value) || 0)}
                 />
               )}
               {f.type === 'textarea' && (

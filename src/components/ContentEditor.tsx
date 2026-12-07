@@ -54,7 +54,6 @@ const SECTION_LABELS: Record<string, string> = {
   valueProps: 'Value Proposition',
   video: 'Process & Video',
   confidenceBar: 'Confidence Bar',
-  milestones: 'Homepage Milestones (timeline banner)',
   editorialSample: 'Editing Sample',
   services: 'Services',
   journeys: 'Journeys (Choose Your Journey)',
@@ -370,7 +369,7 @@ export default function ContentEditor() {
   // `homeLayout` (Layout tab) and `navigation` (Navigation Management tab) have
   // their own dedicated editors, so they're not shown in the generic list here.
   const sections = useMemo(
-    () => (Object.keys(content) as (keyof SiteContent)[]).filter((k) => k !== 'homeLayout' && k !== 'navigation' && k !== 'planner'),
+    () => (Object.keys(content) as (keyof SiteContent)[]).filter((k) => k !== 'homeLayout' && k !== 'navigation' && k !== 'planner' && k !== 'milestones'),
     [content]
   );
   const [active, setActive] = useState<keyof SiteContent>(sections[0]);
