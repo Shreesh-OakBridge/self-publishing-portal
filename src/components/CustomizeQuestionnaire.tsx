@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Sparkles } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
 import { normalizeQuestions } from '../lib/customizerQuestions';
@@ -5,6 +6,8 @@ import { normalizeQuestions } from '../lib/customizerQuestions';
 interface Props {
   answers: Record<string, string>;
   onAnswer: (id: string, value: string) => void;
+  // Live estimate shown as the last cell of the grid, beside the questions.
+  result?: ReactNode;
 }
 
 // "Tell us about your book" on Design Your Book. Every question is visible at
@@ -12,10 +15,12 @@ interface Props {
 // timeline estimate and recommendations, and are saved with the preferences
 // for the relationship manager. Questions are admin-editable
 // (Admin → Site Content → Book Customizer → Questions).
-export default function CustomizeQuestionnaire({ answers, onAnswer }: Props) {
+export default function CustomizeQuestionnaire({ answers, onAnswer, result }: Props) {
   const { customizer } = useContent();
   const questions = normalizeQuestions(customizer.questions);
-  if (!customizer.questionnaireEnabled || questions.length === 0) return null;
+  // Questionnaire switched off → still show the estimate on its own.
+  if (!customizer.questionnaireEnabled || questions.length === 0)
+    return result ? <div className="max-w-md mx-auto mt-8 text-left">{result}</div> : null;
 
   const answered = questions.filter((q) => (answers[q.id] ?? '').trim()).length;
   const field =
@@ -41,7 +46,7 @@ export default function CustomizeQuestionnaire({ answers, onAnswer }: Props) {
 
         <div className="grid md:grid-cols-2 gap-x-6 gap-y-5">
           {questions.map((q) => (
-            <div key={q.id} className={q.type === 'choice' && (q.options?.length ?? 0) > 2 ? 'md:col-span-2' : ''}>
+            <div key={q.id}>
               <label htmlFor={`cq-${q.id}`} className="block text-gray-900 font-semibold text-sm mb-2">
                 {q.text}
               </label>
@@ -95,6 +100,9 @@ export default function CustomizeQuestionnaire({ answers, onAnswer }: Props) {
               )}
             </div>
           ))}
+          {/* Odd number of questions → the estimate fills the empty right-hand
+              cell of the last row; otherwise it gets a full row of its own. */}
+          {result && <div className={questions.length % 2 === 0 ? 'md:col-span-2' : ''}>{result}</div>}
         </div>
       </div>
     </div>

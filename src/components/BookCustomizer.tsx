@@ -324,7 +324,37 @@ export default function BookCustomizer() {
         <div className="text-center mb-12">
           <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-6">{customizer.heading}</h2>
           <p className="text-xl text-gray-600 max-w-3xl mx-auto">{customizer.subheading}</p>
-          <CustomizeQuestionnaire answers={answers} onAnswer={(id, v) => setAnswers((prev) => ({ ...prev, [id]: v }))} />
+          <CustomizeQuestionnaire
+            answers={answers}
+            onAnswer={(id, v) => setAnswers((prev) => ({ ...prev, [id]: v }))}
+            result={
+              <div className="h-full bg-white border-2 border-amber-300 rounded-2xl p-5 shadow-sm" aria-live="polite">
+                <p className="text-sm font-semibold text-gray-600 flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-amber-700" /> Your estimated timeline
+                </p>
+                <p className="text-3xl font-bold text-amber-800 mt-1">{weeksRange(schedule)}</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  For about {ans.words.toLocaleString('en-IN')} words
+                  {ans.wordsGiven ? '' : ' (typical book — add your word count)'}. Updates as you answer and choose options below.
+                </p>
+                <details className="mt-2 group">
+                  <summary className="text-xs font-semibold text-amber-700 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                    See the breakdown
+                  </summary>
+                  <ul className="text-xs text-gray-600 space-y-1 mt-2">
+                    {schedule.stages.map((st) => (
+                      <li key={st.label} className="flex justify-between gap-3">
+                        <span>{st.label}</span>
+                        <span className="font-semibold">
+                          {st.weeks} wk{st.weeks === 1 ? '' : 's'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </div>
+            }
+          />
         </div>
 
         <div className="grid lg:grid-cols-2 gap-12">
@@ -402,28 +432,6 @@ export default function BookCustomizer() {
                     </div>
                   ))}
                 </dl>
-              </div>
-
-              {/* Timeline */}
-              <div className="bg-gradient-to-br from-amber-50 to-stone-50 rounded-2xl p-5">
-                <p className="text-sm font-semibold text-gray-600 flex items-center gap-1.5">
-                  <Clock className="w-4 h-4 text-amber-700" /> Estimated timeline
-                </p>
-                <p className="text-3xl font-bold text-amber-800 mt-1">{weeksRange(schedule)}</p>
-                <p className="text-xs text-gray-500 mb-3">
-                  For about {ans.words.toLocaleString('en-IN')} words{ans.wordsGiven ? '' : ' (typical book — add your word count above)'}.
-                  It grows automatically with word count, images and finishing.
-                </p>
-                <ul className="text-xs text-gray-600 space-y-1">
-                  {schedule.stages.map((st) => (
-                    <li key={st.label} className="flex justify-between gap-3">
-                      <span>{st.label}</span>
-                      <span className="font-semibold">
-                        {st.weeks} wk{st.weeks === 1 ? '' : 's'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
               </div>
 
               {/* Recommendations */}
