@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  FileText, Image as ImageIcon, ScrollText, Search, Palette, Lightbulb,
-  Edit3, BookOpen, Globe, Megaphone, Clock, Tag, ArrowRight, ArrowLeft, RotateCcw, CheckCircle,
-} from 'lucide-react';
+import { Clock, Tag, ArrowRight, ArrowLeft, RotateCcw, CheckCircle, ListChecks } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
+import type { PlannerOption } from '../content/defaults';
+import { resolveServiceIcon } from '../lib/serviceIcons';
+import { estimateTimeline, weeksRange } from '../lib/timeline';
 import { useAuth } from '../lib/auth';
 import { go } from '../lib/basePath';
 import { track } from '../lib/track';
@@ -27,34 +27,20 @@ const PRINT = {
   handlingPerCopy: 15,
 };
 
-const HAVE = [
-  { key: 'manuscript', label: 'Finished manuscript', icon: FileText },
-  { key: 'photos', label: 'Photos', icon: ImageIcon },
-  { key: 'recipes', label: 'Recipes', icon: ScrollText },
-  { key: 'research', label: 'Research', icon: Search },
-  { key: 'artwork', label: 'Artwork', icon: Palette },
-  { key: 'idea', label: 'Just an idea', icon: Lightbulb },
-];
+// Share of pages printed in colour for a "mixed" interior.
+const MIXED_COLOUR_SHARE = 0.25;
 
-const HELP = [
-  { key: 'editing', label: 'Editing & proofreading', icon: Edit3 },
-  { key: 'design', label: 'Cover & interior design', icon: Palette },
-  { key: 'illustration', label: 'Illustration', icon: ImageIcon },
-  { key: 'printing', label: 'Printing & binding', icon: BookOpen },
-  { key: 'distribution', label: 'Distribution & listing', icon: Globe },
-  { key: 'marketing', label: 'Marketing', icon: Megaphone },
-];
-
-const TIMELINES = [
-  { key: 'urgent', label: 'Urgent', note: '~3–4 weeks (rush)' },
-  { key: '1month', label: 'About a month', note: '~4–6 weeks' },
-  { key: 'flexible', label: 'Flexible', note: '~6–10 weeks' },
-];
+const visible = (opts: PlannerOption[]) => opts.filter((o) => o.enabled !== false);
 
 const LAST_STEP = 6; // 1–5 = questions, 6 = estimate
 
 export default function Planner() {
-  const { journeys, pricing } = useContent();
+  const { journeys, pricing, planner } = useContent();
+  const HAVE = visible(planner.haveOptions);
+  const HELP = visible(planner.helpOptions);
+  const COLOURS = visible(planner.colourOptions);
+  const BINDINGS = visible(planner.bindingOptions);
+  const TIMELINES = visible(planner.timelineOptions);
   const params = new URLSearchParams(window.location.search);
   const journeySlug = params.get('journey');
   const journey = journeys.items.find((j) => j.slug === journeySlug);
@@ -64,10 +50,10 @@ export default function Planner() {
   const [have, setHave] = useState<string[]>([]);
   const [help, setHelp] = useState<string[]>([]);
   const [words, setWords] = useState(60000);
-  const [colour, setColour] = useState<'bw' | 'colour'>('bw');
-  const [binding, setBinding] = useState<'paperback' | 'hardback'>('paperback');
+  const [colour, setColour] = useState(COLOURS[0]?.key ?? 'bw');
+  const [binding, setBinding] = useState(BINDINGS[0]?.key ?? 'paperback');
   const [copies, setCopies] = useState(100);
-  const [timeline, setTimeline] = useState('flexible');
+  const [timeline, setTimeline] = useState(TIMELINES[TIMELINES.length - 1]?.key ?? '');
   const [talkOpen, setTalkOpen] = useState(false);
 
   useEffect(() => {
@@ -75,8 +61,26 @@ export default function Planner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggle = (list: string[], set: (v: string[]) => void, key: string) =>
-    set(list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
+  // Multi-select with exclusive options (e.g. "Just an idea" clears the rest)
+  // and an "All of the above" chip that selects every non-exclusive option.
+  const toggle = (opts: PlannerOption[], list: string[], set: (v: string[]) => void, key: string) => {
+    if (list.includes(key)) return set(list.filter((k) => k !== key));
+    const opt = opts.find((o) => o.key === key);
+    if (opt?.exclusive) return set([key]);
+    const exclusive = new Set(opts.filter((o) => o.exclusive).map((o) => o.key));
+    set([...list.filter((k) => !exclusive.has(k)), key]);
+  };
+  const allKeys = (opts: PlannerOption[]) => opts.filter((o) => !o.exclusive).map((o) => o.key);
+  const allSelected = (opts: PlannerOption[], list: string[]) => {
+    const keys = allKeys(opts);
+    return keys.length > 0 && keys.every((k) => list.includes(k));
+  };
+  const toggleAll = (opts: PlannerOption[], list: string[], set: (v: string[]) => void) =>
+    set(allSelected(opts, list) ? [] : allKeys(opts));
+  const labelOf = (opts: PlannerOption[], key: string) => opts.find((o) => o.key === key)?.label ?? key;
+  const isColour = colour === 'colour';
+  const isMixed = colour === 'mixed';
+  const hasHardback = binding === 'hardback' || binding === 'both';
 
   // ── estimate model (heuristic; final price always confirmed by our team) ──
   const estimate = useMemo(() => {
@@ -90,22 +94,42 @@ export default function Planner() {
     // Word count → approximate printed pages → printing cost.
     const pages = Math.max(1, Math.ceil(words / WORDS_PER_PAGE));
     const wantsPrint = help.includes('printing');
-    const perPage = colour === 'colour' ? PRINT.colourPerPage : PRINT.bwPerPage;
-    const perCopy = pages * perPage + (binding === 'hardback' ? PRINT.hardbackPerCopy : 0) + PRINT.handlingPerCopy;
+    const perPage = isColour
+      ? PRINT.colourPerPage
+      : isMixed
+      ? PRINT.bwPerPage + (PRINT.colourPerPage - PRINT.bwPerPage) * MIXED_COLOUR_SHARE
+      : PRINT.bwPerPage;
+    // "Both" editions: assume an even split between paperback and hardback.
+    const hardbackShare = binding === 'hardback' ? 1 : binding === 'both' ? 0.5 : 0;
+    const perCopy = pages * perPage + PRINT.hardbackPerCopy * hardbackShare + PRINT.handlingPerCopy;
     const printing = wantsPrint && copies > 0 ? Math.round(copies * perCopy) : 0;
 
     const subtotal = base + printing;
     const low = subtotal;
     const high = Math.round(subtotal * 1.2);
-    const tl = TIMELINES.find((t) => t.key === timeline)?.note || '';
-    return { plan, planIsQuote, base, printing, low, high, tl, wantsPrint, pages };
-  }, [help, copies, words, colour, binding, timeline, pricing.plans]);
+
+    // Production schedule, calculated from the book itself.
+    const schedule = estimateTimeline({
+      words,
+      images: have.includes('photos') ? 'few' : 'none',
+      editing: help.includes('editing'),
+      illustration: help.includes('illustration'),
+      colour: isColour || isMixed,
+      hardback: hasHardback,
+      premiumFinish: false,
+      layout: help.includes('illustration') ? 'illustrated' : 'single',
+      ebookOnly: false,
+    });
+    const tl = `${weeksRange(schedule)} production`;
+    return { plan, planIsQuote, base, printing, low, high, tl, schedule, wantsPrint, pages };
+  }, [help, have, copies, words, isColour, isMixed, binding, hasHardback, pricing.plans]);
 
   const next = () => setStep((s) => Math.min(LAST_STEP, s + 1));
   const back = () => setStep((s) => Math.max(1, s - 1));
   const reset = () => {
-    setHave([]); setHelp([]); setWords(60000); setColour('bw'); setBinding('paperback');
-    setCopies(100); setTimeline('flexible'); setStep(1);
+    setHave([]); setHelp([]); setWords(60000); setColour(COLOURS[0]?.key ?? 'bw');
+    setBinding(BINDINGS[0]?.key ?? 'paperback'); setCopies(100);
+    setTimeline(TIMELINES[TIMELINES.length - 1]?.key ?? ''); setStep(1);
   };
 
   const seeEstimate = () => {
@@ -142,9 +166,10 @@ export default function Planner() {
     <section className="py-10 md:py-16 px-4">
       <div className="max-w-3xl mx-auto">
         <div className="text-center mb-8">
-          <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-2">Get a price estimate</h1>
+          <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-2">{planner.heading}</h1>
           <p className="text-gray-600">
-            {journey ? `For your ${journey.title.toLowerCase()} — a` : 'A'}nswer a few quick questions for an instant estimate. No commitment.
+            {journey ? `For your ${journey.title.toLowerCase()}: ` : ''}
+            {planner.subheading}
           </p>
         </div>
 
@@ -159,37 +184,37 @@ export default function Planner() {
 
             <div className="bg-white rounded-2xl border p-6 md:p-8 min-h-[280px]">
               {step === 1 && (
-                <>
-                  <h2 className="text-xl font-bold text-gray-900 mb-1">What do you already have?</h2>
-                  <p className="text-gray-500 text-sm mb-5">Select all that apply.</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    {HAVE.map(({ key, label, icon: Icon }) => (
-                      <button key={key} onClick={() => toggle(have, setHave, key)} className={chip(have.includes(key))}>
-                        <Icon className="w-4 h-4 flex-shrink-0" /> {label}
-                      </button>
-                    ))}
-                  </div>
-                </>
+                <MultiStep
+                  title={planner.haveTitle}
+                  hint={planner.haveHint}
+                  options={HAVE}
+                  selected={have}
+                  allLabel={planner.allOfAboveLabel}
+                  allSelected={allSelected(HAVE, have)}
+                  onToggle={(k) => toggle(HAVE, have, setHave, k)}
+                  onToggleAll={() => toggleAll(HAVE, have, setHave)}
+                  chip={chip}
+                />
               )}
 
               {step === 2 && (
-                <>
-                  <h2 className="text-xl font-bold text-gray-900 mb-1">What help do you need?</h2>
-                  <p className="text-gray-500 text-sm mb-5">Pick everything you’d like us to handle.</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    {HELP.map(({ key, label, icon: Icon }) => (
-                      <button key={key} onClick={() => toggle(help, setHelp, key)} className={chip(help.includes(key))}>
-                        <Icon className="w-4 h-4 flex-shrink-0" /> {label}
-                      </button>
-                    ))}
-                  </div>
-                </>
+                <MultiStep
+                  title={planner.helpTitle}
+                  hint={planner.helpHint}
+                  options={HELP}
+                  selected={help}
+                  allLabel={planner.allOfAboveLabel}
+                  allSelected={allSelected(HELP, help)}
+                  onToggle={(k) => toggle(HELP, help, setHelp, k)}
+                  onToggleAll={() => toggleAll(HELP, help, setHelp)}
+                  chip={chip}
+                />
               )}
 
               {step === 3 && (
                 <>
-                  <h2 className="text-xl font-bold text-gray-900 mb-1">A few book details</h2>
-                  <p className="text-gray-500 text-sm mb-5">These shape your printing estimate — a rough idea is fine.</p>
+                  <h2 className="text-xl font-bold text-gray-900 mb-1">{planner.detailsTitle}</h2>
+                  <p className="text-gray-500 text-sm mb-5">{planner.detailsHint}</p>
                   <div className="space-y-5">
                     <div>
                       <label className="block text-gray-700 font-semibold mb-2 text-sm">Approximate word count</label>
@@ -206,16 +231,24 @@ export default function Planner() {
                     </div>
                     <div>
                       <label className="block text-gray-700 font-semibold mb-2 text-sm">Interior colour</label>
-                      <div className="grid grid-cols-2 gap-3">
-                        <button onClick={() => setColour('bw')} className={chip(colour === 'bw')}>Black &amp; white</button>
-                        <button onClick={() => setColour('colour')} className={chip(colour === 'colour')}>Full colour</button>
+                      <div className="grid sm:grid-cols-3 gap-3">
+                        {COLOURS.map((o) => (
+                          <button key={o.key} onClick={() => setColour(o.key)} className={`${chip(colour === o.key)} flex-col items-start`} title={o.note}>
+                            <span>{o.label}</span>
+                            {o.note && <span className="text-xs font-normal text-gray-500">{o.note}</span>}
+                          </button>
+                        ))}
                       </div>
                     </div>
                     <div>
                       <label className="block text-gray-700 font-semibold mb-2 text-sm">Binding</label>
-                      <div className="grid grid-cols-2 gap-3">
-                        <button onClick={() => setBinding('paperback')} className={chip(binding === 'paperback')}>Paperback</button>
-                        <button onClick={() => setBinding('hardback')} className={chip(binding === 'hardback')}>Hardback</button>
+                      <div className="grid sm:grid-cols-3 gap-3">
+                        {BINDINGS.map((o) => (
+                          <button key={o.key} onClick={() => setBinding(o.key)} className={`${chip(binding === o.key)} flex-col items-start`} title={o.note}>
+                            <span>{o.label}</span>
+                            {o.note && <span className="text-xs font-normal text-gray-500">{o.note}</span>}
+                          </button>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -224,7 +257,7 @@ export default function Planner() {
 
               {step === 4 && (
                 <>
-                  <h2 className="text-xl font-bold text-gray-900 mb-1">How many copies?</h2>
+                  <h2 className="text-xl font-bold text-gray-900 mb-1">{planner.copiesTitle}</h2>
                   <p className="text-gray-500 text-sm mb-6">Drag the slider or type an exact number — you can change it later.</p>
                   <div className="flex items-center justify-center gap-3 mb-6">
                     <input
@@ -248,16 +281,22 @@ export default function Planner() {
 
               {step === 5 && (
                 <>
-                  <h2 className="text-xl font-bold text-gray-900 mb-1">What’s your timeline?</h2>
-                  <p className="text-gray-500 text-sm mb-5">This helps us recommend the right path.</p>
+                  <h2 className="text-xl font-bold text-gray-900 mb-1">{planner.timelineTitle}</h2>
+                  <p className="text-gray-500 text-sm mb-5">{planner.timelineHint}</p>
                   <div className="space-y-3">
-                    {TIMELINES.map(({ key, label, note }) => (
-                      <button key={key} onClick={() => setTimeline(key)} className={`${chip(timeline === key)} w-full justify-between`}>
-                        <span className="flex items-center gap-2"><Clock className="w-4 h-4" /> {label}</span>
-                        <span className="text-xs text-gray-500">{note}</span>
-                      </button>
-                    ))}
+                    {TIMELINES.map(({ key, label, note, icon }, i) => {
+                      const Icon = icon ? resolveServiceIcon(icon, i) : Clock;
+                      return (
+                        <button key={key} onClick={() => setTimeline(key)} className={`${chip(timeline === key)} w-full justify-between`}>
+                          <span className="flex items-center gap-2"><Icon className="w-4 h-4" /> {label}</span>
+                          <span className="text-xs text-gray-500">{note}</span>
+                        </button>
+                      );
+                    })}
                   </div>
+                  <p className="text-xs text-gray-500 mt-4 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5" /> Estimated production time for your book: <strong>{weeksRange(estimate.schedule)}</strong>
+                  </p>
                 </>
               )}
             </div>
@@ -319,7 +358,7 @@ export default function Planner() {
               </div>
               <p className="text-gray-600 mb-4">
                 Based on your selections, the <strong>{estimate.plan?.name}</strong> plan ({estimate.plan?.price}) is the best fit.
-                {estimate.printing > 0 && ` A print run of ${copies >= 5000 ? '5000+' : copies} copies (${words.toLocaleString()} words ≈ ${estimate.pages} pages, ${colour === 'colour' ? 'full colour' : 'black & white'}, ${binding}) is included in the figures above.`}
+                {estimate.printing > 0 && ` A print run of ${copies >= 5000 ? '5000+' : copies} copies (${words.toLocaleString()} words ≈ ${estimate.pages} pages, ${labelOf(COLOURS, colour).toLowerCase()}, ${labelOf(BINDINGS, binding).toLowerCase()}) is included in the figures above.`}
               </p>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 text-sm">
@@ -329,11 +368,11 @@ export default function Planner() {
                 </div>
                 <div className="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2">
                   <div className="text-gray-400 text-xs">Interior</div>
-                  <div className="font-semibold text-gray-800">{colour === 'colour' ? 'Full colour' : 'B&amp;W'}</div>
+                  <div className="font-semibold text-gray-800">{labelOf(COLOURS, colour)}</div>
                 </div>
                 <div className="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2">
                   <div className="text-gray-400 text-xs">Binding</div>
-                  <div className="font-semibold text-gray-800 capitalize">{binding}</div>
+                  <div className="font-semibold text-gray-800">{labelOf(BINDINGS, binding)}</div>
                 </div>
                 <div className="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2">
                   <div className="text-gray-400 text-xs">Copies</div>
@@ -344,15 +383,28 @@ export default function Planner() {
               {help.length > 0 && (
                 <div className="flex flex-wrap gap-2 mb-2">
                   {help.map((k) => {
-                    const h = HELP.find((x) => x.key === k);
                     return (
                       <span key={k} className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-medium">
-                        <CheckCircle className="w-3.5 h-3.5" /> {h?.label}
+                        <CheckCircle className="w-3.5 h-3.5" /> {labelOf(HELP, k)}
                       </span>
                     );
                   })}
                 </div>
               )}
+              <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50/50 p-4">
+                <p className="text-sm font-semibold text-gray-800 mb-2 flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-amber-700" /> Production schedule: {weeksRange(estimate.schedule)}
+                </p>
+                <ul className="text-xs text-gray-600 space-y-1">
+                  {estimate.schedule.stages.map((st) => (
+                    <li key={st.label} className="flex justify-between gap-3">
+                      <span>{st.label}</span>
+                      <span className="font-semibold">{st.weeks} wk{st.weeks === 1 ? '' : 's'}</span>
+                    </li>
+                  ))}
+                </ul>
+                {timeline && <p className="text-xs text-gray-500 mt-2">Your preference: {labelOf(TIMELINES, timeline)}</p>}
+              </div>
               <p className="text-xs text-gray-400 mt-3">
                 This is an indicative estimate. Your final quote is confirmed by our team after we review your project.
               </p>
@@ -387,11 +439,11 @@ export default function Planner() {
         email={user?.email ?? ''}
         context={[
           journey ? `Journey: ${journey.title}` : '',
-          `Already has: ${have.map((k) => HAVE.find((x) => x.key === k)?.label).filter(Boolean).join(', ') || '—'}`,
-          `Help needed: ${help.map((k) => HELP.find((x) => x.key === k)?.label).filter(Boolean).join(', ') || '—'}`,
-          `Book: ${words.toLocaleString()} words (≈ ${estimate.pages} pages), ${colour === 'colour' ? 'full colour' : 'black & white'}, ${binding}`,
+          `Already has: ${have.map((k) => labelOf(HAVE, k)).join(', ') || '—'}`,
+          `Help needed: ${help.map((k) => labelOf(HELP, k)).join(', ') || '—'}`,
+          `Book: ${words.toLocaleString()} words (≈ ${estimate.pages} pages), ${labelOf(COLOURS, colour)}, ${labelOf(BINDINGS, binding)}`,
           `Copies: ${copies >= 5000 ? '5000+' : copies}`,
-          `Timeline: ${TIMELINES.find((t) => t.key === timeline)?.label || timeline}`,
+          `Timeline preference: ${labelOf(TIMELINES, timeline) || '—'} · production ${weeksRange(estimate.schedule)}`,
           estimate.plan ? `Recommended plan: ${estimate.plan.name} (${estimate.plan.price})` : '',
           estimate.planIsQuote
             ? `Indicative: Custom quote${estimate.printing > 0 ? ` + printing ≈ ${inr(estimate.printing)}` : ''}`
@@ -401,5 +453,51 @@ export default function Planner() {
           .join('\n')}
       />
     </section>
+  );
+}
+
+// One multi-select step: options from the CMS + an "All of the above" chip.
+function MultiStep({
+  title,
+  hint,
+  options,
+  selected,
+  allLabel,
+  allSelected,
+  onToggle,
+  onToggleAll,
+  chip,
+}: {
+  title: string;
+  hint: string;
+  options: PlannerOption[];
+  selected: string[];
+  allLabel: string;
+  allSelected: boolean;
+  onToggle: (key: string) => void;
+  onToggleAll: () => void;
+  chip: (active: boolean) => string;
+}) {
+  const showAll = options.filter((o) => !o.exclusive).length > 1;
+  return (
+    <>
+      <h2 className="text-xl font-bold text-gray-900 mb-1">{title}</h2>
+      <p className="text-gray-500 text-sm mb-5">{hint}</p>
+      <div className="grid grid-cols-2 gap-3">
+        {options.map((o, i) => {
+          const Icon = resolveServiceIcon(o.icon, i);
+          return (
+            <button key={o.key} onClick={() => onToggle(o.key)} className={chip(selected.includes(o.key))} title={o.note}>
+              <Icon className="w-4 h-4 flex-shrink-0" /> {o.label}
+            </button>
+          );
+        })}
+        {showAll && (
+          <button onClick={onToggleAll} className={`${chip(allSelected)} col-span-2 justify-center`}>
+            <ListChecks className="w-4 h-4 flex-shrink-0" /> {allLabel}
+          </button>
+        )}
+      </div>
+    </>
   );
 }

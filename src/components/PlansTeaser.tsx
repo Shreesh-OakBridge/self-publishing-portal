@@ -255,12 +255,14 @@ export default function PlansTeaser() {
               >
                 <Table2 className="w-4 h-4" /> Compare all features
               </button>
-              <button
-                onClick={() => go('/plans#add-ons')}
-                className="inline-flex items-center gap-2 border-2 border-gray-300 text-gray-700 px-6 py-3 rounded-full text-sm font-semibold hover:bg-gray-50 transition-colors"
-              >
-                <PlusCircle className="w-4 h-4" /> See add-ons &amp; prices
-              </button>
+              {pricing.showAddOns && (
+                <button
+                  onClick={() => go('/plans#add-ons')}
+                  className="inline-flex items-center gap-2 border-2 border-gray-300 text-gray-700 px-6 py-3 rounded-full text-sm font-semibold hover:bg-gray-50 transition-colors"
+                >
+                  <PlusCircle className="w-4 h-4" /> See add-ons &amp; prices
+                </button>
+              )}
             </div>
 
             <div className="text-center">

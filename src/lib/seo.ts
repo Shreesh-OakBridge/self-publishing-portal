@@ -118,7 +118,7 @@ function breadcrumbNode(path: string, label: string) {
 }
 
 function serviceNodes(c: SiteContent) {
-  return c.services.items.map((s) => ({
+  return c.services.items.filter((s) => s.enabled !== false).map((s) => ({
     '@type': 'Service',
     name: s.title,
     description: s.description,

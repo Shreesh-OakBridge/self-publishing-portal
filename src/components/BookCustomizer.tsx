@@ -1,14 +1,15 @@
-import { useState, useEffect } from 'react';
-import { Palette, Book, Layout, Ruler, ShoppingCart, Droplet, Layers, Sparkles, HelpCircle } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  Palette, Book, Layout, Ruler, Droplet, Layers, Sparkles, HelpCircle, Clock, Send, Loader2, CheckCircle, X, Lightbulb,
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { useContent } from '../content/ContentProvider';
-import type { CustomizerSize } from '../content/defaults';
-import AuthModal from './AuthModal';
+import type { CustomizerOption, CustomizerSize, PricingPlan } from '../content/defaults';
 import CustomizeQuestionnaire from './CustomizeQuestionnaire';
-import Toast, { type ToastMsg } from './Toast';
-import { go } from '../lib/basePath';
-import { normalizeQuestions, questionnairePriceImpact } from '../lib/customizerQuestions';
+import { normalizeQuestions, questionnairePriceImpact, describeAnswers } from '../lib/customizerQuestions';
+import { estimateTimeline, weeksRange, type ImageLevel } from '../lib/timeline';
+import { track } from '../lib/track';
 
 interface CustomizationData {
   paperType: string;
@@ -19,8 +20,11 @@ interface CustomizationData {
   bookSize: string;
 }
 
-// All option lists, prices and headings are now managed in the CMS
-// (Site Content → Book Customizer). Width x Length string for a size below.
+// Words assumed when the author hasn't told us yet (a typical book).
+const DEFAULT_WORDS = 60000;
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const isQuotePlan = (price: string) => !/[0-9]/.test(price || '');
+
 const sizeDims = (size: CustomizerSize, binding: string) => {
   const d = binding === 'hardback' ? size.hb : size.pb;
   return `${d.w} × ${d.l} mm (${d.win}" × ${d.lin}")`;
@@ -29,62 +33,92 @@ const sizeDims = (size: CustomizerSize, binding: string) => {
 interface Suggestion {
   id: string;
   text: string;
-  ctaLabel: string;
-  field: keyof CustomizationData;
-  value: string;
+  ctaLabel?: string;
+  field?: keyof CustomizationData;
+  value?: string;
 }
 
-// Rule-based suggestions: contextual nudges based on what the author has picked.
-//
-// Conflict-free by construction: candidates are generated in priority order,
-// then we keep at most ONE suggestion per field. Each rule's target value is
-// chosen so it can never be "undone" by another rule (e.g. the hardback paper
-// nudge accepts 130 GSM art paper, so a colour+hardback book settles on art
-// paper instead of ping-ponging between two paper suggestions).
-function getSuggestions(c: CustomizationData): Suggestion[] {
-  const candidates: Suggestion[] = [];
+interface Answers {
+  words: number;
+  wordsGiven: boolean;
+  images: ImageLevel;
+  genre: string;
+  ebookOnly: boolean;
+  reprint: boolean;
+}
+
+function readAnswers(a: Record<string, string>): Answers {
+  const n = Number(a.wordCount);
+  const images = (['none', 'few', 'many'] as const).includes(a.images as ImageLevel) ? (a.images as ImageLevel) : 'none';
+  return {
+    words: Number.isFinite(n) && n > 0 ? n : DEFAULT_WORDS,
+    wordsGiven: Number.isFinite(n) && n > 0,
+    images,
+    genre: (a.genre || '').toLowerCase(),
+    ebookOnly: a.channel === 'ebook',
+    reprint: a.printRun === 'reprint',
+  };
+}
+
+// Rule-based recommendations from the selections and the questionnaire.
+// At most one actionable suggestion per field (so rules never ping-pong),
+// then short informational tips.
+function getSuggestions(c: CustomizationData, ans: Answers): Suggestion[] {
+  const out: Suggestion[] = [];
   const isLarge = c.bookSize === 'doubledemy';
   const isColour = c.interiorColor === 'color';
   const premiumCover = ['foil', 'embossed'].includes(c.coverDesign);
+  const kids = /child|kid|picture|bedtime/.test(ans.genre);
+  const photoBook = /photo|coffee|travel|cook|recipe|art/.test(ans.genre);
+  const imageHeavy = ans.images === 'many' || kids || photoBook;
 
-  // --- Paper (one winner) ---
-  if (isColour && c.paperType !== 'art130')
-    candidates.push({ id: 'colour-paper', text: 'Full-colour pages look sharpest on coated 130 GSM art paper.', ctaLabel: 'Use 130 GSM Art Paper', field: 'paperType', value: 'art130' });
-  else if (c.binding === 'hardback' && !['cream90', 'art130'].includes(c.paperType))
-    candidates.push({ id: 'hardback-paper', text: 'Hardbacks feel best on heavier 90 GSM premium cream paper.', ctaLabel: 'Use 90 GSM Premium Cream', field: 'paperType', value: 'cream90' });
-  else if (!isLarge && !isColour && c.coverDesign === 'standard' && c.paperType === 'std70')
-    candidates.push({ id: 'novel-paper', text: 'For a classic novel, 90 GSM cream paper gives a more refined reading feel.', ctaLabel: 'Try 90 GSM Cream', field: 'paperType', value: 'cream90' });
+  // Layout
+  if ((imageHeavy || isLarge) && c.layoutOption !== 'illustrated')
+    out.push({ id: 'layout', text: 'With lots of pictures, an illustrated layout lets text and images work together.', ctaLabel: 'Use Illustrated Layout', field: 'layoutOption', value: 'illustrated' });
+  // Interior colour
+  if ((imageHeavy || isLarge || c.layoutOption === 'illustrated') && !isColour)
+    out.push({ id: 'colour', text: 'Photos and illustrations come alive in full colour.', ctaLabel: 'Switch to Full Colour', field: 'interiorColor', value: 'color' });
+  // Paper
+  const colourNext = isColour || out.some((s) => s.id === 'colour');
+  if (colourNext && c.paperType !== 'art130')
+    out.push({ id: 'paper', text: 'Full-colour pages look sharpest on coated 130 GSM art paper.', ctaLabel: 'Use 130 GSM Art Paper', field: 'paperType', value: 'art130' });
+  else if (!colourNext && c.binding === 'hardback' && !['cream90', 'art130'].includes(c.paperType))
+    out.push({ id: 'paper', text: 'Hardbacks feel best on heavier 90 GSM premium cream paper.', ctaLabel: 'Use 90 GSM Premium Cream', field: 'paperType', value: 'cream90' });
+  // Size
+  if (ans.words > 120000 && ['demy', 'crown1'].includes(c.bookSize))
+    out.push({ id: 'size', text: `At about ${ans.words.toLocaleString('en-IN')} words, a larger trim keeps the page count and spine manageable.`, ctaLabel: 'Use Royal size', field: 'bookSize', value: 'royal' });
+  else if (photoBook && !isLarge)
+    out.push({ id: 'size', text: 'Photo and coffee-table books shine at a large format.', ctaLabel: 'Use Double Demy', field: 'bookSize', value: 'doubledemy' });
+  // Binding
+  if ((premiumCover || (isColour && isLarge)) && c.binding !== 'hardback' && !ans.ebookOnly)
+    out.push({ id: 'binding', text: 'A premium or large colour book feels and lasts best as a hardback.', ctaLabel: 'Make it Hardback', field: 'binding', value: 'hardback' });
 
-  // --- Binding (one winner) ---
-  if (isColour && c.binding !== 'hardback')
-    candidates.push({ id: 'colour-hardback', text: 'Colour photo books hold up much better as a hardback.', ctaLabel: 'Make it Hardback', field: 'binding', value: 'hardback' });
-  else if (premiumCover && c.binding !== 'hardback')
-    candidates.push({ id: 'cover-hardback', text: 'A premium cover feels best on a hardback.', ctaLabel: 'Make it Hardback', field: 'binding', value: 'hardback' });
+  const actionable = out.slice(0, 4);
 
-  // --- Interior colour (one winner) ---
-  if (isLarge && !isColour)
-    candidates.push({ id: 'large-colour', text: 'Large coffee-table sizes really shine in full colour.', ctaLabel: 'Switch to Full Colour', field: 'interiorColor', value: 'color' });
-  else if (c.layoutOption === 'illustrated' && !isColour)
-    candidates.push({ id: 'illus-colour', text: 'Illustrated layouts come alive in full colour.', ctaLabel: 'Switch to Full Colour', field: 'interiorColor', value: 'color' });
-
-  // --- Layout (one winner) ---
-  if (isLarge && c.layoutOption !== 'illustrated')
-    candidates.push({ id: 'large-illustrated', text: 'Coffee-table sizes pair well with an illustrated layout.', ctaLabel: 'Use Illustrated Layout', field: 'layoutOption', value: 'illustrated' });
-
-  // Keep at most one suggestion per field, then cap the list so it stays focused.
-  const seen = new Set<keyof CustomizationData>();
-  const out: Suggestion[] = [];
-  for (const s of candidates) {
-    if (seen.has(s.field)) continue;
-    seen.add(s.field);
-    out.push(s);
-  }
-  return out.slice(0, 3);
+  // Tips (no button)
+  const tips: Suggestion[] = [];
+  if (ans.ebookOnly) tips.push({ id: 'tip-ebook', text: 'Selling mainly as an eBook? Keep the print edition simple (paperback, standard paper) — you keep 100% of eBook royalties.' });
+  if (ans.reprint && !ans.ebookOnly) tips.push({ id: 'tip-reprint', text: 'Planning reprints? Paperback on 70 GSM keeps the per-copy cost low, so each reprint earns you more.' });
+  if (!ans.wordsGiven) tips.push({ id: 'tip-words', text: 'Add your word count above for a more accurate timeline.' });
+  return [...actionable, ...tips.slice(0, 2)];
 }
 
-// Plain-language "What's this?" helper shown under each section. The copy is
-// admin-editable (Site Content → Book Customizer → Explainers); this component
-// just renders whatever the CMS provides for that section.
+// Which plan suits this book (fixed-price plans in display order).
+function recommendPlan(plans: PricingPlan[], c: CustomizationData, ans: Answers): { plan: PricingPlan; reason: string } | null {
+  const fixed = plans.filter((p) => !isQuotePlan(p.price));
+  if (!fixed.length) return null;
+  let score = 0;
+  const why: string[] = [];
+  if (ans.words > 100000) { score += 1; why.push('a longer manuscript'); }
+  if (ans.images === 'many') { score += 2; why.push('lots of images'); } else if (ans.images === 'few') score += 1;
+  if (c.interiorColor === 'color') { score += 1; why.push('a full-colour interior'); }
+  if (['illustrated', 'custom'].includes(c.layoutOption)) { score += 1; why.push('a designed layout'); }
+  if (c.binding === 'hardback' || ['foil', 'embossed'].includes(c.coverDesign)) { score += 1; why.push('premium finishing'); }
+  const idx = Math.min(fixed.length - 1, score <= 1 ? 0 : score <= 3 ? 1 : 2);
+  const reason = why.length ? `Best fit for ${why.slice(0, 3).join(', ')}.` : 'Covers everything a straightforward book needs.';
+  return { plan: fixed[idx], reason };
+}
+
 function SectionHelp({ info }: { info?: { subtitle: string; body: string } }) {
   if (!info || (!info.subtitle && !info.body)) return null;
   return (
@@ -94,10 +128,54 @@ function SectionHelp({ info }: { info?: { subtitle: string; body: string } }) {
         <summary className="inline-flex items-center gap-1 text-sm font-medium text-amber-700 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
           <HelpCircle className="w-4 h-4" /> New to this? What’s this?
         </summary>
-        <p className="mt-2 text-sm text-gray-600 bg-amber-50 border border-amber-100 rounded-xl p-3">
-          {info.body}
-        </p>
+        <p className="mt-2 text-sm text-gray-600 bg-amber-50 border border-amber-100 rounded-xl p-3">{info.body}</p>
       </details>
+    </div>
+  );
+}
+
+// One option group (paper, cover, layout…). No prices are shown here — the
+// relationship manager confirms costs with the author.
+function OptionGroup({
+  icon: Icon,
+  title,
+  help,
+  options,
+  value,
+  onSelect,
+  detail,
+}: {
+  icon: typeof Palette;
+  title: string;
+  help?: { subtitle: string; body: string };
+  options: CustomizerOption[];
+  value: string;
+  onSelect: (id: string) => void;
+  detail?: (o: CustomizerOption) => string | undefined;
+}) {
+  return (
+    <div>
+      <div className="flex items-center space-x-3 mb-4">
+        <Icon className="w-6 h-6 text-amber-700" />
+        <h3 className="text-2xl font-bold text-gray-900">{title}</h3>
+      </div>
+      <SectionHelp info={help} />
+      <div className="grid grid-cols-2 gap-4">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            onClick={() => onSelect(o.id)}
+            aria-pressed={value === o.id}
+            className={`p-4 rounded-xl border-2 transition-all text-left ${
+              value === o.id ? 'border-amber-500 bg-amber-50' : 'border-gray-300 bg-white hover:border-amber-300'
+            }`}
+          >
+            <h4 className="font-bold text-gray-900">{o.name}</h4>
+            <p className="text-sm text-gray-600">{o.desc}</p>
+            {detail?.(o) && <p className="text-xs font-semibold text-amber-700 mt-1">{detail(o)}</p>}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -105,9 +183,8 @@ function SectionHelp({ info }: { info?: { subtitle: string; body: string } }) {
 export default function BookCustomizer() {
   const { user } = useAuth();
   const { customizer, pricing } = useContent();
-  // All options/prices are CMS-managed; reuse the same names locally.
-  const { paperTypes, coverDesigns, layoutOptions, bookSizes, colorOptions, bindingOptions } =
-    customizer;
+  const { paperTypes, coverDesigns, layoutOptions, bookSizes, colorOptions, bindingOptions } = customizer;
+
   // Pre-load from query params when an author re-opens a saved design.
   const [customization, setCustomization] = useState<CustomizationData>(() => {
     const p = new URLSearchParams(window.location.search);
@@ -120,505 +197,336 @@ export default function BookCustomizer() {
       bookSize: p.get('size') || 'demy',
     };
   });
+  const [selectedPlanName, setSelectedPlanName] = useState<string>(
+    () => new URLSearchParams(window.location.search).get('plan') || '',
+  );
+  const [answers, setAnswers] = useState<Record<string, string>>({});
 
-  const [estimatedPrice, setEstimatedPrice] = useState(0);
-  // The publishing plan the author is buying. Add-ons stack on top of this
-  // plan's price, so a plan must be chosen before ordering. Pre-loaded from ?plan=.
-  const [selectedPlanName, setSelectedPlanName] = useState<string>(() => {
-    const p = new URLSearchParams(window.location.search);
-    return p.get('plan') || '';
-  });
-  const [isSaving, setIsSaving] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
-  const [pendingAction, setPendingAction] = useState<'quote' | 'order' | null>(null);
-  const [toast, setToast] = useState<ToastMsg | null>(null);
-  // Answers to the "Tell us about your book" questionnaire, keyed by question
-  // id. Choice/number answers can add to the estimate below (each option's
-  // priceImpact, admin-editable); text answers are captured for the team
-  // but never change the price.
-  const [questionnaireAnswers, setQuestionnaireAnswers] = useState<Record<string, string>>({});
+  const meta = user?.user_metadata ?? {};
+  const [name, setName] = useState<string>(
+    () => (meta.full_name as string) || [meta.first_name, meta.last_name].filter(Boolean).join(' ') || '',
+  );
+  const [email, setEmail] = useState<string>(user?.email ?? '');
+  const [phone, setPhone] = useState<string>((meta.phone as string) || '');
+  const [hp, setHp] = useState(''); // honeypot
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+
   const questions = normalizeQuestions(customizer.questions);
-  const questionnaireImpact = questionnairePriceImpact(questions, questionnaireAnswers);
+  const ans = readAnswers(answers);
 
-  // Selected plan → its price. Custom (no digits in price) is quote-based, so it
-  // has no fixed total here; ordering it routes to the quote flow instead.
-  const planPriceToNumber = (p: string) => Number((p || '').replace(/[^0-9.]/g, '')) || 0;
-  const selectedPlan = pricing.plans.find((p) => p.name === selectedPlanName) || null;
-  const planIsQuote = !!selectedPlan && !/[0-9]/.test(selectedPlan.price);
-  const planPrice = selectedPlan && !planIsQuote ? planPriceToNumber(selectedPlan.price) : 0;
-  const grandTotal = planPrice + estimatedPrice;
+  const nameOf = (list: CustomizerOption[], id: string) => list.find((o) => o.id === id)?.name ?? id;
 
-  useEffect(() => {
-    calculatePrice();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [customization, questionnaireAnswers]);
+  const schedule = useMemo(
+    () =>
+      estimateTimeline({
+        words: ans.words,
+        images: ans.images,
+        editing: true,
+        illustration: ans.images === 'many' && customization.layoutOption === 'illustrated',
+        colour: customization.interiorColor === 'color',
+        hardback: customization.binding === 'hardback',
+        premiumFinish: ['foil', 'embossed'].includes(customization.coverDesign),
+        layout: customization.layoutOption,
+        ebookOnly: ans.ebookOnly,
+      }),
+    [ans.words, ans.images, ans.ebookOnly, customization],
+  );
 
-  const calculatePrice = () => {
-    const baseCost = customizer.baseCost; // CMS-managed base production cost
+  const suggestions = getSuggestions(customization, ans);
+  const planRec = recommendPlan(pricing.plans, customization, ans);
 
-    const paperCost = paperTypes.find(p => p.id === customization.paperType)?.price || 0;
-    const colorCost = colorOptions.find(c => c.id === customization.interiorColor)?.price || 0;
-    const bindingCost = bindingOptions.find(b => b.id === customization.binding)?.price || 0;
-    const coverCost = coverDesigns.find(c => c.id === customization.coverDesign)?.price || 0;
-    const layoutCost = layoutOptions.find(l => l.id === customization.layoutOption)?.price || 0;
-    const sizeCost = bookSizes.find(s => s.id === customization.bookSize)?.price || 0;
-    const questionnaireCost = questionnairePriceImpact(questions, questionnaireAnswers);
-
-    const totalCost =
-      baseCost + paperCost + colorCost + bindingCost + coverCost + layoutCost + sizeCost + questionnaireCost;
-    setEstimatedPrice(totalCost);
+  // Internal only: indicative add-on cost saved for the team (never shown).
+  const internalAddOnCost = () => {
+    const pick = (list: CustomizerOption[], id: string) => list.find((o) => o.id === id)?.price || 0;
+    return (
+      customizer.baseCost +
+      pick(paperTypes, customization.paperType) +
+      pick(colorOptions, customization.interiorColor) +
+      pick(bindingOptions, customization.binding) +
+      pick(coverDesigns, customization.coverDesign) +
+      pick(layoutOptions, customization.layoutOption) +
+      pick(bookSizes, customization.bookSize) +
+      questionnairePriceImpact(questions, answers)
+    );
   };
 
-  // Carry the current configuration + estimated price to the quote request page.
-  const goToQuote = () => {
-    const q = new URLSearchParams({
-      ...(selectedPlanName ? { plan: selectedPlanName } : {}),
-      paper: customization.paperType,
-      color: customization.interiorColor,
-      binding: customization.binding,
-      cover: customization.coverDesign,
-      layout: customization.layoutOption,
-      size: customization.bookSize,
-      price: String(estimatedPrice),
-    }).toString();
-    go(`/quote?${q}`);
-  };
-
-  const handleQuoteClick = () => {
-    if (user) {
-      goToQuote();
-    } else {
-      setPendingAction('quote');
-      setAuthOpen(true);
-    }
-  };
-
-  const handleOrderClick = () => {
-    if (user) {
-      doOrder();
-    } else {
-      setPendingAction('order');
-      setAuthOpen(true);
-    }
-  };
-
-  // Insert the current configuration and return its new id.
-  const insertCustomization = async (): Promise<string | null> => {
-    const { data: sessionData } = await supabase.auth.getSession();
-    const uid = sessionData.session?.user?.id ?? null;
-    const { data, error } = await supabase
-      .from('book_customizations')
-      .insert([
-        {
-          session_id: `session_${Date.now()}`,
-          user_id: uid,
-          paper_type: customization.paperType,
-          interior_color: customization.interiorColor,
-          binding: customization.binding,
-          cover_design: customization.coverDesign,
-          layout_option: customization.layoutOption,
-          book_size: customization.bookSize,
-          estimated_price: estimatedPrice,
-          questionnaire_answers: questionnaireAnswers,
-        },
-      ])
-      .select('id')
-      .single();
-    if (error) throw error;
-    return data?.id ?? null;
-  };
-
-  const doOrder = async () => {
-    if (!selectedPlanName) {
-      setToast({ type: 'err', text: 'Please choose a plan first — add-ons are added on top of your plan.' });
+  const submit = async () => {
+    if (hp.trim()) {
+      setDone(true);
       return;
     }
-    // Custom (quote-based) plan → send the plan + add-ons config to the quote flow.
-    if (planIsQuote) {
-      goToQuote();
+    if (!name.trim()) return setError('Please enter your name.');
+    if (!EMAIL_RE.test(email.trim())) return setError('Please enter a valid email so your relationship manager can reach you.');
+    setSubmitting(true);
+    setError('');
+
+    const planName = selectedPlanName || planRec?.plan.name || '';
+    const summary = [
+      `Preferred plan: ${selectedPlanName || '—'}${planRec ? ` (recommended: ${planRec.plan.name})` : ''}`,
+      `Paper: ${nameOf(paperTypes, customization.paperType)}`,
+      `Interior: ${nameOf(colorOptions, customization.interiorColor)}`,
+      `Binding: ${nameOf(bindingOptions, customization.binding)}`,
+      `Cover: ${nameOf(coverDesigns, customization.coverDesign)}`,
+      `Layout: ${nameOf(layoutOptions, customization.layoutOption)}`,
+      `Size: ${nameOf(bookSizes, customization.bookSize)}`,
+      `Estimated timeline: ${weeksRange(schedule)}`,
+      ...describeAnswers(questions, answers).map((qa) => `${qa.question} ${qa.answer}`),
+    ].join('\n');
+
+    // 1) Save the configuration (authors see it in their account).
+    const { error: cErr } = await supabase.from('book_customizations').insert([
+      {
+        session_id: `session_${Date.now()}`,
+        user_id: user?.id ?? null,
+        paper_type: customization.paperType,
+        interior_color: customization.interiorColor,
+        binding: customization.binding,
+        cover_design: customization.coverDesign,
+        layout_option: customization.layoutOption,
+        book_size: customization.bookSize,
+        estimated_price: internalAddOnCost(),
+        questionnaire_answers: answers,
+      },
+    ]);
+    if (cErr) console.error('Could not save customization:', cErr);
+
+    // 2) Hand off to the team (emails them via the notify-lead webhook).
+    const { error: lErr } = await supabase.from('publishing_leads').insert([
+      {
+        full_name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim() || null,
+        genre: answers.genre?.trim() || null,
+        manuscript_status: 'book preferences',
+        preferred_plan: planName,
+        message: `Design Your Book — preferences submitted\n\n${summary}`,
+      },
+    ]);
+    setSubmitting(false);
+    if (lErr) {
+      console.error(lErr);
+      setError('Could not send your preferences. Please try again, or contact us directly.');
       return;
     }
-    setIsSaving(true);
-    try {
-      const id = await insertCustomization();
-      if (id) go(`/checkout?plan=${encodeURIComponent(selectedPlanName)}&customization=${id}`);
-    } catch (err) {
-      console.error('Error starting order:', err);
-      setToast({ type: 'err', text: 'Could not start your order. Please try again.' });
-      setIsSaving(false);
-    }
+    track('click_event', { label: 'customize_submit', plan: planName || null });
+    setDone(true);
   };
 
-  const suggestions = getSuggestions(customization);
+  const set = (patch: Partial<CustomizationData>) => setCustomization((c) => ({ ...c, ...patch }));
+  const field =
+    'w-full px-3 py-2.5 border border-gray-300 rounded-xl text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none';
 
   return (
     <section id="customizer" className="py-20 px-4 bg-gradient-to-br from-slate-50 to-gray-100">
       <div className="max-w-7xl mx-auto">
         <div className="text-center mb-12">
-          <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-6">
-            {customizer.heading}
-          </h2>
+          <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-6">{customizer.heading}</h2>
           <p className="text-xl text-gray-600 max-w-3xl mx-auto">{customizer.subheading}</p>
-
-          <CustomizeQuestionnaire
-            answers={questionnaireAnswers}
-            onAnswer={(id, value) =>
-              setQuestionnaireAnswers((prev) => ({ ...prev, [id]: value }))
-            }
-          />
+          <CustomizeQuestionnaire answers={answers} onAnswer={(id, v) => setAnswers((prev) => ({ ...prev, [id]: v }))} />
         </div>
 
         <div className="grid lg:grid-cols-2 gap-12">
           <div className="space-y-8">
+            <OptionGroup icon={Palette} title="Paper Type" help={customizer.explainers.paper} options={paperTypes} value={customization.paperType} onSelect={(id) => set({ paperType: id })} />
+            <OptionGroup icon={Book} title="Cover Design" help={customizer.explainers.cover} options={coverDesigns} value={customization.coverDesign} onSelect={(id) => set({ coverDesign: id })} />
+            <OptionGroup icon={Layout} title="Layout Style" help={customizer.explainers.layout} options={layoutOptions} value={customization.layoutOption} onSelect={(id) => set({ layoutOption: id })} />
             <div>
-              <div className="flex items-center space-x-3 mb-4">
-                <Palette className="w-6 h-6 text-amber-700" />
-                <h3 className="text-2xl font-bold text-gray-900">Paper Type</h3>
-              </div>
-              <SectionHelp info={customizer.explainers.paper} />
-              <div className="grid grid-cols-2 gap-4">
-                {paperTypes.map((paper) => (
-                  <button
-                    key={paper.id}
-                    onClick={() => setCustomization({ ...customization, paperType: paper.id })}
-                    className={`p-4 rounded-xl border-2 transition-all text-left ${
-                      customization.paperType === paper.id
-                        ? 'border-amber-500 bg-amber-50'
-                        : 'border-gray-300 bg-white hover:border-amber-300'
-                    }`}
-                  >
-                    <h4 className="font-bold text-gray-900">{paper.name}</h4>
-                    <p className="text-sm text-gray-600 mb-2">{paper.desc}</p>
-                    <p className="text-sm font-semibold text-amber-700">
-                      +₹{paper.price}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center space-x-3 mb-4">
-                <Book className="w-6 h-6 text-amber-700" />
-                <h3 className="text-2xl font-bold text-gray-900">Cover Design</h3>
-              </div>
-              <SectionHelp info={customizer.explainers.cover} />
-              <div className="grid grid-cols-2 gap-4">
-                {coverDesigns.map((cover) => (
-                  <button
-                    key={cover.id}
-                    onClick={() => setCustomization({ ...customization, coverDesign: cover.id })}
-                    className={`p-4 rounded-xl border-2 transition-all text-left ${
-                      customization.coverDesign === cover.id
-                        ? 'border-amber-600 bg-amber-50'
-                        : 'border-gray-300 bg-white hover:border-amber-300'
-                    }`}
-                  >
-                    <h4 className="font-bold text-gray-900">{cover.name}</h4>
-                    <p className="text-sm text-gray-600 mb-2">{cover.desc}</p>
-                    <p className="text-sm font-semibold text-amber-700">
-                      +₹{cover.price}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center space-x-3 mb-4">
-                <Layout className="w-6 h-6 text-amber-700" />
-                <h3 className="text-2xl font-bold text-gray-900">Layout Style</h3>
-              </div>
-              <SectionHelp info={customizer.explainers.layout} />
-              <div className="grid grid-cols-2 gap-4">
-                {layoutOptions.map((layout) => (
-                  <button
-                    key={layout.id}
-                    onClick={() => setCustomization({ ...customization, layoutOption: layout.id })}
-                    className={`p-4 rounded-xl border-2 transition-all text-left ${
-                      customization.layoutOption === layout.id
-                        ? 'border-amber-600 bg-amber-50'
-                        : 'border-gray-300 bg-white hover:border-amber-300'
-                    }`}
-                  >
-                    <h4 className="font-bold text-gray-900">{layout.name}</h4>
-                    <p className="text-sm text-gray-600 mb-2">{layout.desc}</p>
-                    <p className="text-sm font-semibold text-amber-700">
-                      +₹{layout.price}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center space-x-3 mb-4">
-                <Ruler className="w-6 h-6 text-amber-700" />
-                <h3 className="text-2xl font-bold text-gray-900">Book Size</h3>
-              </div>
-              <SectionHelp info={customizer.explainers.size} />
-              <div className="grid grid-cols-2 gap-4">
-                {bookSizes.map((size) => (
-                  <button
-                    key={size.id}
-                    onClick={() => setCustomization({ ...customization, bookSize: size.id })}
-                    className={`p-4 rounded-xl border-2 transition-all text-left ${
-                      customization.bookSize === size.id
-                        ? 'border-amber-500 bg-amber-50'
-                        : 'border-gray-300 bg-white hover:border-amber-300'
-                    }`}
-                  >
-                    <h4 className="font-bold text-gray-900">{size.name}</h4>
-                    <p className="text-sm text-gray-600 mb-1">{size.desc}</p>
-                    <p className="text-xs font-semibold text-amber-700">
-                      {sizeDims(size, customization.binding)}
-                    </p>
-                  </button>
-                ))}
-              </div>
+              <OptionGroup
+                icon={Ruler}
+                title="Book Size"
+                help={customizer.explainers.size}
+                options={bookSizes}
+                value={customization.bookSize}
+                onSelect={(id) => set({ bookSize: id })}
+                detail={(o) => sizeDims(o as CustomizerSize, customization.binding)}
+              />
               <p className="text-xs text-gray-500 mt-2">
-                Dimensions shown for {customization.binding === 'hardback' ? 'Hardback' : 'Paperback'}.
-                Spine width is calculated from your page count.
+                Dimensions shown for {customization.binding === 'hardback' ? 'Hardback' : 'Paperback'}. Spine width is calculated from your page count.
               </p>
             </div>
-
-            <div>
-              <div className="flex items-center space-x-3 mb-4">
-                <Droplet className="w-6 h-6 text-blue-600" />
-                <h3 className="text-2xl font-bold text-gray-900">Interior Color</h3>
-              </div>
-              <SectionHelp info={customizer.explainers.colour} />
-              <div className="grid grid-cols-2 gap-4">
-                {colorOptions.map((opt) => (
-                  <button
-                    key={opt.id}
-                    onClick={() => setCustomization({ ...customization, interiorColor: opt.id })}
-                    className={`p-4 rounded-xl border-2 transition-all text-left ${
-                      customization.interiorColor === opt.id
-                        ? 'border-blue-500 bg-blue-50'
-                        : 'border-gray-300 bg-white hover:border-blue-300'
-                    }`}
-                  >
-                    <h4 className="font-bold text-gray-900">{opt.name}</h4>
-                    <p className="text-sm text-gray-600 mb-2">{opt.desc}</p>
-                    <p className="text-sm font-semibold text-blue-600">+₹{opt.price}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center space-x-3 mb-4">
-                <Layers className="w-6 h-6 text-green-600" />
-                <h3 className="text-2xl font-bold text-gray-900">Binding</h3>
-              </div>
-              <SectionHelp info={customizer.explainers.binding} />
-              <div className="grid grid-cols-2 gap-4">
-                {bindingOptions.map((opt) => (
-                  <button
-                    key={opt.id}
-                    onClick={() => setCustomization({ ...customization, binding: opt.id })}
-                    className={`p-4 rounded-xl border-2 transition-all text-left ${
-                      customization.binding === opt.id
-                        ? 'border-green-500 bg-green-50'
-                        : 'border-gray-300 bg-white hover:border-green-300'
-                    }`}
-                  >
-                    <h4 className="font-bold text-gray-900">{opt.name}</h4>
-                    <p className="text-sm text-gray-600 mb-2">{opt.desc}</p>
-                    <p className="text-sm font-semibold text-green-600">+₹{opt.price}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <OptionGroup icon={Droplet} title="Interior Color" help={customizer.explainers.colour} options={colorOptions} value={customization.interiorColor} onSelect={(id) => set({ interiorColor: id })} />
+            <OptionGroup icon={Layers} title="Binding" help={customizer.explainers.binding} options={bindingOptions} value={customization.binding} onSelect={(id) => set({ binding: id })} />
           </div>
 
-          <div className="sticky top-24 h-fit">
-            <div className="bg-white rounded-3xl shadow-xl p-8 space-y-6">
+          <div className="lg:sticky lg:top-24 h-fit">
+            <div className="bg-white rounded-3xl shadow-xl p-6 sm:p-8 space-y-6">
+              {/* Plan */}
+              <div className="pb-6 border-b border-gray-200">
+                <h3 className="text-lg font-bold text-gray-900 mb-1">Preferred plan</h3>
+                <p className="text-sm text-gray-500 mb-3">Optional — your relationship manager will confirm the right fit.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {pricing.plans.map((pl) => {
+                    const sel = selectedPlanName === pl.name;
+                    const rec = planRec?.plan.name === pl.name;
+                    return (
+                      <button
+                        key={pl.name}
+                        type="button"
+                        onClick={() => setSelectedPlanName(sel ? '' : pl.name)}
+                        className={`relative text-left rounded-xl border-2 px-3 py-2 transition-all ${
+                          sel ? 'border-amber-500 bg-amber-50' : 'border-gray-200 bg-white hover:border-amber-300'
+                        }`}
+                      >
+                        {rec && (
+                          <span className="absolute -top-2 right-2 bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            Recommended
+                          </span>
+                        )}
+                        <span className="block text-sm font-bold text-gray-900">{pl.name}</span>
+                        <span className="block text-xs font-semibold text-amber-700">
+                          {isQuotePlan(pl.price) ? pl.price : `${pl.price} + GST`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Selection */}
               <div>
-                <div className="mb-6 pb-6 border-b-2 border-gray-200">
-                  <h3 className="text-lg font-bold text-gray-900 mb-1">Choose your plan</h3>
-                  <p className="text-sm text-gray-500 mb-3">Your add-ons are added on top of the plan price.</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {pricing.plans.map((pl) => {
-                      const sel = selectedPlanName === pl.name;
-                      return (
+                <h3 className="text-xl font-bold text-gray-900 mb-3">Your selection</h3>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                  {[
+                    ['Paper', nameOf(paperTypes, customization.paperType)],
+                    ['Interior', nameOf(colorOptions, customization.interiorColor)],
+                    ['Binding', nameOf(bindingOptions, customization.binding)],
+                    ['Cover', nameOf(coverDesigns, customization.coverDesign)],
+                    ['Layout', nameOf(layoutOptions, customization.layoutOption)],
+                    ['Size', nameOf(bookSizes, customization.bookSize)],
+                  ].map(([k, v]) => (
+                    <div key={k} className="min-w-0">
+                      <dt className="text-xs text-gray-400">{k}</dt>
+                      <dd className="font-semibold text-gray-800 truncate">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+
+              {/* Timeline */}
+              <div className="bg-gradient-to-br from-amber-50 to-stone-50 rounded-2xl p-5">
+                <p className="text-sm font-semibold text-gray-600 flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 text-amber-700" /> Estimated timeline
+                </p>
+                <p className="text-3xl font-bold text-amber-800 mt-1">{weeksRange(schedule)}</p>
+                <p className="text-xs text-gray-500 mb-3">
+                  For about {ans.words.toLocaleString('en-IN')} words{ans.wordsGiven ? '' : ' (typical book — add your word count above)'}.
+                  It grows automatically with word count, images and finishing.
+                </p>
+                <ul className="text-xs text-gray-600 space-y-1">
+                  {schedule.stages.map((st) => (
+                    <li key={st.label} className="flex justify-between gap-3">
+                      <span>{st.label}</span>
+                      <span className="font-semibold">
+                        {st.weeks} wk{st.weeks === 1 ? '' : 's'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Recommendations */}
+              <div>
+                <h4 className="font-bold text-gray-900 flex items-center gap-2 mb-3">
+                  <Sparkles className="w-5 h-5 text-amber-700" /> Recommended for your book
+                </h4>
+                <div className="space-y-3">
+                  {planRec && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
+                      <p className="text-sm text-gray-700">
+                        <strong>{planRec.plan.name} plan</strong> — {planRec.reason}
+                      </p>
+                      {selectedPlanName !== planRec.plan.name && (
                         <button
-                          key={pl.name}
-                          type="button"
-                          onClick={() => setSelectedPlanName(pl.name)}
-                          className={`text-left rounded-xl border-2 px-3 py-2 transition-all ${
-                            sel ? 'border-amber-500 bg-amber-50' : 'border-gray-200 bg-white hover:border-amber-300'
-                          }`}
+                          onClick={() => setSelectedPlanName(planRec.plan.name)}
+                          className="mt-1 text-sm font-semibold text-amber-700 hover:text-amber-900"
                         >
-                          <span className="block text-sm font-bold text-gray-900">{pl.name}</span>
-                          <span className="block text-xs font-semibold text-amber-700">{pl.price}</span>
+                          Choose {planRec.plan.name} →
                         </button>
-                      );
-                    })}
-                  </div>
-                  {!selectedPlanName && (
-                    <p className="text-xs text-red-500 mt-2">Select a plan to see your total and order.</p>
-                  )}
-                </div>
-
-                <h3 className="text-2xl font-bold text-gray-900 mb-6">Your Selection</h3>
-
-                <div className="space-y-3 mb-6 pb-6 border-b-2 border-gray-200">
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Paper Type:</span>
-                    <span className="font-semibold text-gray-900">
-                      {paperTypes.find(p => p.id === customization.paperType)?.name}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Interior Color:</span>
-                    <span className="font-semibold text-gray-900">
-                      {colorOptions.find(c => c.id === customization.interiorColor)?.name}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Binding:</span>
-                    <span className="font-semibold text-gray-900">
-                      {bindingOptions.find(b => b.id === customization.binding)?.name}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Cover Design:</span>
-                    <span className="font-semibold text-gray-900">
-                      {coverDesigns.find(c => c.id === customization.coverDesign)?.name}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Layout:</span>
-                    <span className="font-semibold text-gray-900">
-                      {layoutOptions.find(l => l.id === customization.layoutOption)?.name}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Book Size:</span>
-                    <span className="font-semibold text-gray-900 text-right">
-                      {(() => {
-                        const s = bookSizes.find((b) => b.id === customization.bookSize);
-                        if (!s) return '—';
-                        const d = customization.binding === 'hardback' ? s.hb : s.pb;
-                        return `${s.name} (${d.w}×${d.l} mm)`;
-                      })()}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="bg-gradient-to-br from-amber-50 to-stone-50 p-6 rounded-2xl mb-6">
-                  <p className="text-gray-600 text-sm font-semibold mb-3">Price breakup</p>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-700">{selectedPlan ? `Plan: ${selectedPlan.name}` : 'Plan'}</span>
-                      <span className="font-semibold text-gray-900">
-                        {!selectedPlan ? 'Not selected' : planIsQuote ? 'Custom quote' : `₹${planPrice.toLocaleString()}`}
-                      </span>
+                      )}
                     </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-700">Add-ons</span>
-                      <span className="font-semibold text-gray-900">
-                        {estimatedPrice > 0 ? `+₹${estimatedPrice.toLocaleString()}` : 'Included'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex justify-between items-baseline mt-3 pt-3 border-t border-amber-200">
-                    <span className="text-gray-800 font-semibold">Total</span>
-                    <span className="text-3xl font-bold text-amber-700">
-                      {!selectedPlan ? '—' : planIsQuote ? 'Custom quote' : `₹${grandTotal.toLocaleString()}`}
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-600 mt-2">
-                    {planIsQuote
-                      ? 'Custom plans are priced to scope — request a quote and we’ll include your add-ons.'
-                      : 'Your plan price plus optional add-ons. Taxes are shown at checkout.'}
-                  </p>
-                  {questionnaireImpact > 0 && (
-                    <p className="text-xs text-amber-700 mt-1">
-                      Includes ₹{questionnaireImpact.toLocaleString()} in add-ons from your answers above (e.g. word count, images).
-                    </p>
                   )}
-                </div>
-
-                {suggestions.length > 0 && (
-                  <div className="mb-6">
-                    <h4 className="font-bold text-gray-900 flex items-center gap-2 mb-3">
-                      <Sparkles className="w-5 h-5 text-amber-700" />
-                      Recommended for your book
-                    </h4>
-                    <div className="space-y-3">
-                      {suggestions.map((s) => (
-                        <div
-                          key={s.id}
-                          className="bg-amber-50 border border-amber-200 rounded-xl p-3"
+                  {suggestions.map((s) => (
+                    <div
+                      key={s.id}
+                      className={`rounded-xl p-3 border ${s.field ? 'bg-amber-50 border-amber-200' : 'bg-gray-50 border-gray-200'}`}
+                    >
+                      <p className="text-sm text-gray-700 flex gap-2">
+                        {!s.field && <Lightbulb className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />}
+                        {s.text}
+                      </p>
+                      {s.field && s.value && (
+                        <button
+                          onClick={() => set({ [s.field as string]: s.value } as Partial<CustomizationData>)}
+                          className="mt-1 text-sm font-semibold text-amber-700 hover:text-amber-900"
                         >
-                          <p className="text-sm text-gray-700 mb-2">{s.text}</p>
-                          <button
-                            onClick={() =>
-                              setCustomization({ ...customization, [s.field]: s.value })
-                            }
-                            className="text-sm font-semibold text-amber-700 hover:text-amber-900"
-                          >
-                            {s.ctaLabel} →
-                          </button>
-                        </div>
-                      ))}
+                          {s.ctaLabel} →
+                        </button>
+                      )}
                     </div>
-                  </div>
-                )}
-
-                <div className="space-y-3 p-4 bg-blue-50 rounded-xl mb-6 border border-blue-200">
-                  <p className="text-sm text-blue-900 font-semibold">Good to know:</p>
-                  <ul className="text-sm text-blue-800 space-y-1">
-                    <li>✓ Choose a plan — your add-ons stack on top of it</li>
-                    <li>✓ The standard choice in each section is included free</li>
-                    <li>✓ Your full total shows here and again at checkout</li>
-                  </ul>
+                  ))}
+                  {!planRec && suggestions.length === 0 && (
+                    <p className="text-sm text-gray-500">Your choices look great for this book.</p>
+                  )}
                 </div>
+              </div>
 
+              {/* Contact + submit */}
+              <div className="pt-6 border-t border-gray-200 space-y-3">
+                <h4 className="font-bold text-gray-900">Where should we reach you?</h4>
+                <input
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={hp}
+                  onChange={(e) => setHp(e.target.value)}
+                  className="hidden"
+                  aria-hidden="true"
+                />
+                <input className={field} placeholder="Your name *" value={name} onChange={(e) => setName(e.target.value)} />
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <input className={field} type="email" placeholder="Email *" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <input className={field} type="tel" placeholder="Phone (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                </div>
+                {error && <p className="text-sm text-red-600">{error}</p>}
                 <button
-                  onClick={handleOrderClick}
-                  disabled={isSaving || !selectedPlanName}
-                  className="w-full bg-gradient-to-r from-amber-600 to-amber-800 text-white py-4 rounded-xl font-semibold hover:from-amber-700 hover:to-amber-900 transition-all shadow-lg flex items-center justify-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  onClick={submit}
+                  disabled={submitting}
+                  className="w-full bg-gradient-to-r from-amber-600 to-amber-800 text-white py-4 rounded-xl font-semibold hover:from-amber-700 hover:to-amber-900 transition-all shadow-lg flex items-center justify-center gap-2 disabled:opacity-60"
                 >
-                  <ShoppingCart className="w-5 h-5" />
-                  <span>
-                    {isSaving
-                      ? 'Please wait…'
-                      : !selectedPlanName
-                      ? 'Select a plan to continue'
-                      : planIsQuote
-                      ? 'Request a quote'
-                      : 'Proceed to checkout'}
-                  </span>
+                  {submitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
+                  {customizer.submitLabel}
                 </button>
-
-                <button
-                  onClick={handleQuoteClick}
-                  className="w-full text-amber-700 hover:text-amber-900 py-2 text-sm font-semibold mt-2"
-                >
-                  Get a quote instead
-                </button>
+                <p className="text-xs text-gray-500 text-center">
+                  No payment now. Your relationship manager confirms plan, costs and schedule with you.
+                </p>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      <AuthModal
-        open={authOpen}
-        onClose={() => setAuthOpen(false)}
-        onAuthenticated={() => {
-          if (pendingAction === 'quote') goToQuote();
-          else if (pendingAction === 'order') doOrder();
-          setPendingAction(null);
-        }}
-        heading="Log in or sign up to continue"
-      />
-
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
+      {done && (
+        <div className="fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-4" onClick={() => setDone(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="bg-white rounded-2xl shadow-xl w-full max-w-md p-8 text-center relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button onClick={() => setDone(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600" aria-label="Close">
+              <X className="w-5 h-5" />
+            </button>
+            <CheckCircle className="w-14 h-14 text-green-600 mx-auto mb-3" />
+            <h3 className="text-xl font-bold text-gray-900 mb-2">{customizer.successTitle}</h3>
+            <p className="text-gray-600 mb-6">{customizer.successText}</p>
+            <button onClick={() => setDone(false)} className="w-full bg-gray-900 text-white py-2.5 rounded-xl font-semibold hover:bg-gray-800">
+              Done
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

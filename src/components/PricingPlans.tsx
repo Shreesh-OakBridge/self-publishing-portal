@@ -292,9 +292,9 @@ export default function PricingPlans() {
           </div>
         </div>
         <p className="text-center text-sm text-gray-500 mt-10">
-          Prefer to design and print your book yourself?{' '}
+          Want to choose paper, cover and size, and see your timeline?{' '}
           <button onClick={() => go('/customize')} className="font-semibold text-amber-700 hover:text-amber-900 underline underline-offset-2">
-            Use the Book Customizer
+            Design your book
           </button>
         </p>
         </>

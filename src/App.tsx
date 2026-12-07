@@ -1,4 +1,4 @@
-import { useEffect, useState, ReactNode, Fragment, lazy, Suspense } from 'react';
+import { useEffect, ReactNode, Fragment, lazy, Suspense } from 'react';
 import { useAuth } from './lib/auth';
 import { useContent } from './content/ContentProvider';
 import { HOME_SECTIONS } from './content/defaults';
@@ -20,7 +20,7 @@ import HomeManuscriptSection from './components/HomeManuscriptSection';
 import Testimonials from './components/Testimonials';
 import ConfidenceBar from './components/ConfidenceBar';
 import PortfolioSection from './components/PortfolioSection';
-import { HomePaths, RoyaltyEstimator, HomeFaq, EditorialSample } from './components/HomeSections';
+import { HomePaths, RoyaltyEstimator, HomeFaq, EditorialSample, HomeMilestones } from './components/HomeSections';
 import ServicesPage from './components/ServicesPage';
 import PortfolioPage from './components/PortfolioPage';
 import FaqPage from './components/FaqPage';
@@ -36,7 +36,6 @@ import StaticPage from './components/StaticPage';
 import GetStarted from './components/GetStarted';
 import QuotePage from './components/QuotePage';
 import AuthorDashboard from './components/AuthorDashboard';
-import WelcomeScreen from './components/WelcomeScreen';
 import Breadcrumbs from './components/Breadcrumbs';
 
 // Heavy / rarely-first-hit routes are code-split so they don't ship in the
@@ -57,26 +56,7 @@ function RouteLoading() {
 
 function HomePage() {
   const { user, isAdmin } = useAuth();
-  const { homeLayout, welcome } = useContent();
-
-  // Immersive welcome overlay — shown once per visitor (remembered in this
-  // browser), and never when
-  // arriving deep-linked to a specific section (e.g. /#plans).
-  const [showWelcome, setShowWelcome] = useState(() => {
-    try {
-      return !window.location.hash && localStorage.getItem('ob_welcomed') !== '1';
-    } catch {
-      return !window.location.hash;
-    }
-  });
-  const dismissWelcome = () => {
-    try {
-      localStorage.setItem('ob_welcomed', '1');
-    } catch {
-      /* ignore */
-    }
-    setShowWelcome(false);
-  };
+  const { homeLayout } = useContent();
 
   // When arriving from another page with a hash (e.g. /#plans), scroll there.
   useEffect(() => {
@@ -119,6 +99,7 @@ function HomePage() {
     process: () => <VideoSection />,
     submit: () => <HomeManuscriptSection />,
     portfolio: () => <PortfolioSection />,
+    milestones: () => <HomeMilestones />,
     paths: () => <HomePaths />,
     royalty: () => <RoyaltyEstimator />,
     faq: () => <HomeFaq />,
@@ -143,23 +124,29 @@ function HomePage() {
   const audienceSections =
     user && homeLayout.loggedInSections?.length ? homeLayout.loggedInSections : homeLayout.sections;
 
-  // Start from the saved order, then append any known sections not yet listed
-  // (so newly added sections still appear even with an older saved layout).
+  // Start from the saved order, then slot in any known sections not yet
+  // listed (e.g. a section added after the layout was saved) right after the
+  // section that precedes it in the default order, so it lands where intended.
   const seen = new Set<string>();
-  const ordered = [
-    ...audienceSections.filter((s) => {
-      if (sectionRenderers[s.key] && !seen.has(s.key)) {
-        seen.add(s.key);
-        return true;
-      }
-      return false;
-    }),
-    ...HOME_SECTIONS.filter((s) => !seen.has(s.key)).map((s) => ({ key: s.key, enabled: true })),
-  ];
+  const ordered: { key: string; enabled: boolean }[] = audienceSections.filter((s) => {
+    if (sectionRenderers[s.key] && !seen.has(s.key)) {
+      seen.add(s.key);
+      return true;
+    }
+    return false;
+  });
+  HOME_SECTIONS.forEach((s, i) => {
+    if (seen.has(s.key) || !sectionRenderers[s.key]) return;
+    const prev = HOME_SECTIONS.slice(0, i)
+      .reverse()
+      .find((p) => ordered.some((o) => o.key === p.key));
+    const at = prev ? ordered.findIndex((o) => o.key === prev.key) + 1 : 0;
+    ordered.splice(at, 0, { key: s.key, enabled: true });
+    seen.add(s.key);
+  });
 
   return (
     <div className="min-h-screen bg-white pb-16 md:pb-0">
-      {showWelcome && welcome.enabled && <WelcomeScreen onEnter={dismissWelcome} />}
       <Navigation />
       {ordered
         .filter((s) => s.enabled)

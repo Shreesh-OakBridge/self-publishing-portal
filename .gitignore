@@ -21,3 +21,6 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# FUSE / editor temp files
+.fuse_hidden*

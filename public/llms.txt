@@ -16,7 +16,7 @@ published title.
 ## Key pages
 - [Home](https://cursivepublishing.com/): overview of Cursive and how it works.
 - [Get Started](https://cursivepublishing.com/get-started): guided funnel — pick language, manuscript status, and Expert vs self-publishing.
-- [Plans](https://cursivepublishing.com/plans): Starter (₹29,999), Elevate (₹59,999), Professional (₹84,999) and Custom (quote) plans, all + GST, with a full feature comparison, add-on prices and plan policies.
+- [Plans](https://cursivepublishing.com/plans): Starter (₹29,999), Elevate (₹59,999), Professional (₹84,999) and Custom (quote) plans, all + GST, with a full feature comparison and plan policies.
 - [Services](https://cursivepublishing.com/services): editing, cover design, interior formatting, ISBN, distribution, marketing.
 - [Journeys](https://cursivepublishing.com/journeys): tailored paths for novels, memoirs/family history, children's books, non-fiction/academic, coffee-table/art books, and business books.
 - [Design Your Book](https://cursivepublishing.com/customize): self-serve book customizer with an instant price estimate.

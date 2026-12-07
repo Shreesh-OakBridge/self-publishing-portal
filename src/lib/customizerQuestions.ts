@@ -14,7 +14,17 @@ export function normalizeQuestions(
         return q.trim() ? { id: `q${i}`, text: q, type: 'text' } : null;
       }
       if (!q || !q.text?.trim()) return null;
-      return { ...q, id: q.id || `q${i}` };
+      // Admin-typed values can drift ("Choice", "Number "): normalise the type,
+      // and fall back to a free-text question if a choice has no options, so
+      // a question can never render without a way to answer it.
+      const t = String(q.type ?? 'text').trim().toLowerCase();
+      // Rush delivery is no longer offered.
+      const options = (q.options ?? []).filter(
+        (o) => o && String(o.label ?? '').trim() && o.id !== 'rush' && !/\brush\b/i.test(o.label),
+      );
+      const type: CustomizerQuestion['type'] =
+        t === 'choice' && options.length ? 'choice' : t === 'number' ? 'number' : 'text';
+      return { ...q, id: q.id || `q${i}`, type, options };
     })
     .filter((q): q is CustomizerQuestion => q !== null);
 }

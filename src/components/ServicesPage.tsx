@@ -14,7 +14,7 @@ export default function ServicesPage() {
         </div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {services.items.map((s, i) => {
+          {services.items.filter((s) => s.enabled !== false).map((s, i) => {
             const Icon = resolveServiceIcon(s.icon, i);
             return (
               <div

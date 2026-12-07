@@ -176,7 +176,7 @@ export default function Navigation() {
                       </button>
                       <div className="absolute left-1/2 -translate-x-1/2 top-full pt-3 opacity-0 invisible translate-y-1 group-hover:opacity-100 group-hover:visible group-hover:translate-y-0 transition-all duration-200">
                         <div className="w-72 bg-white rounded-xl shadow-xl border border-gray-100 p-2">
-                          {services.items.map((s, i) => {
+                          {services.items.filter((s) => s.enabled !== false).map((s, i) => {
                             const children = s.children ?? [];
                             const hasChildren = services.submenuEnabled && children.length > 0;
                             return (

@@ -80,6 +80,8 @@ export interface AddOnItem {
   name: string;
   desc: string;
   price: string;
+  // Optional so older saved content keeps working; false hides the item.
+  enabled?: boolean;
 }
 export interface AddOnGroup {
   group: string;
@@ -93,6 +95,8 @@ export interface PricingContent {
   plans: PricingPlan[];
   compareHeading: string;
   comparison: ComparisonGroup[];
+  // Master switch for the public add-ons list (Admin → Add-ons).
+  showAddOns: boolean;
   addOnsHeading: string;
   addOnsNote: string;
   addOns: AddOnGroup[];
@@ -247,6 +251,10 @@ export interface CustomizerContent {
   // the toggle off hides it entirely.
   questionnaireEnabled: boolean;
   questions: CustomizerQuestion[];
+  // Submit → relationship-manager hand-off (no add-on prices are shown).
+  submitLabel: string;
+  successTitle: string;
+  successText: string;
   // Plain-language "What's this?" helper shown under each customizer section
   // for first-time authors. Fully admin-editable, keyed by section.
   explainers: CustomizerExplainers;
@@ -341,6 +349,9 @@ export interface ServiceItem {
   // saved before this field existed doesn't break — treat a missing value
   // the same as an empty list.
   children?: ResourceLink[];
+  // Optional; false hides the service everywhere (menu, Services page, SEO)
+  // without deleting it. Missing = shown.
+  enabled?: boolean;
 }
 
 export interface ServicesContent {
@@ -411,21 +422,6 @@ export interface GetStartedContent {
   ctaLabel: string;
 }
 
-export interface WelcomeContent {
-  enabled: boolean;
-  eyebrow: string;
-  headlineLine1: string;
-  headlineLine2: string;
-  subheading: string;
-  ctaLabel: string;
-  skipLabel: string;
-  // Sonic branding: a short brand sound played (on the CTA click gesture) as the
-  // visitor enters the homepage.
-  soundEnabled: boolean;
-  soundUrl: string;
-  soundVolume: number;
-}
-
 export interface HomeLayoutSection {
   key: string;
   enabled: boolean;
@@ -447,6 +443,7 @@ export interface HomeLayoutContent {
 export const HOME_SECTIONS: { key: string; label: string }[] = [
   { key: 'hero', label: 'Hero / Welcome' },
   { key: 'confidenceBar', label: 'Confidence Bar (proof points)' },
+  { key: 'milestones', label: 'Publishing Milestones (step-by-step timeline)' },
   { key: 'portfolio', label: 'Portfolio (book covers)' },
   { key: 'paths', label: 'Author Paths (what kind of author are you?)' },
   { key: 'process', label: 'Publishing Journey (process & video)' },
@@ -494,9 +491,68 @@ export interface NavigationContent {
   showWhatsApp: boolean;
 }
 
+// ── Quick estimate (/planner) — every label is admin-editable ─────────
+// `key` is the stable id saved with an estimate. For interior colour the keys
+// bw / colour / mixed, and for binding paperback / hardback / both, drive the
+// printing maths; any other key is treated like the first (cheapest) option.
+export interface PlannerOption {
+  key: string;
+  label: string;
+  note: string;
+  icon: string;
+  enabled: boolean;
+  // Picking an exclusive option clears the others (e.g. "Just an idea"), and
+  // "All of the above" never selects it.
+  exclusive?: boolean;
+}
+
+export interface PlannerContent {
+  heading: string;
+  subheading: string;
+  allOfAboveLabel: string;
+  haveTitle: string;
+  haveHint: string;
+  haveOptions: PlannerOption[];
+  helpTitle: string;
+  helpHint: string;
+  helpOptions: PlannerOption[];
+  detailsTitle: string;
+  detailsHint: string;
+  colourOptions: PlannerOption[];
+  bindingOptions: PlannerOption[];
+  copiesTitle: string;
+  timelineTitle: string;
+  timelineHint: string;
+  timelineOptions: PlannerOption[];
+}
+
+// ── Homepage "milestones" banner: step-by-step process + week graph ────
+export interface MilestoneStep {
+  title: string;
+  desc: string;
+  icon: string;
+  startWeek: number;
+  endWeek: number;
+}
+export interface MilestoneStat {
+  value: string;
+  label: string;
+}
+export interface MilestonesContent {
+  eyebrow: string;
+  heading: string;
+  subheading: string;
+  steps: MilestoneStep[];
+  stats: MilestoneStat[];
+  footnote: string;
+  ctaLabel: string;
+  ctaUrl: string;
+}
+
 export interface SiteContent {
   branding: BrandingContent;
-  welcome: WelcomeContent;
+  milestones: MilestonesContent;
+  planner: PlannerContent;
   getStarted: GetStartedContent;
   hero: HeroContent;
   valueProps: ValuePropsContent;
@@ -527,6 +583,73 @@ export const defaultContent: SiteContent = {
   branding: {
     logoUrl: '',
   },
+  milestones: {
+    eyebrow: 'How it works',
+    heading: 'From manuscript to bookshelf in about 10 weeks',
+    subheading:
+      'A clear, step-by-step path with a relationship manager beside you. Here is what happens, and when, for a typical 60,000-word book.',
+    steps: [
+      { title: 'Free manuscript assessment', desc: 'Send a sample chapter. We review it and recommend the right plan.', icon: 'FileText', startWeek: 0, endWeek: 1 },
+      { title: 'Editing', desc: 'Copyediting and proofreading, with your approval on every change.', icon: 'Edit3', startWeek: 1, endWeek: 5 },
+      { title: 'Cover & interior design', desc: 'Cover concepts and typesetting run alongside editing.', icon: 'Palette', startWeek: 3, endWeek: 7 },
+      { title: 'Proofs & approval', desc: 'You check the final pages and cover before anything is printed.', icon: 'CheckCircle', startWeek: 7, endWeek: 8 },
+      { title: 'ISBN, print & listing', desc: 'ISBN, barcode, printing and listing on Amazon, Flipkart and Kindle.', icon: 'BookOpen', startWeek: 8, endWeek: 10 },
+      { title: 'Launch & royalties', desc: 'Your book goes live. Track sales and royalties in your author hub.', icon: 'Rocket', startWeek: 10, endWeek: 11 },
+    ],
+    stats: [
+      { value: '30+', label: 'years of OakBridge publishing experience' },
+      { value: '~10 wks', label: 'typical time to publish' },
+      { value: 'Up to 80%', label: 'print royalty' },
+      { value: '100%', label: 'rights stay with you' },
+    ],
+    footnote:
+      'Timelines grow with word count, images, illustration and finishing choices. Use Design Your Book to see the estimate for your book.',
+    ctaLabel: 'Estimate my timeline',
+    ctaUrl: '/customize',
+  },
+  planner: {
+    heading: 'Get a price estimate',
+    subheading: 'Answer a few quick questions for an instant estimate. No commitment.',
+    allOfAboveLabel: 'All of the above',
+    haveTitle: 'What do you already have?',
+    haveHint: 'Select all that apply.',
+    haveOptions: [
+      { key: 'manuscript', label: 'Finished manuscript', note: '', icon: 'FileText', enabled: true },
+      { key: 'photos', label: 'Photos', note: '', icon: 'Image', enabled: true },
+      { key: 'research', label: 'Research', note: '', icon: 'Search', enabled: true },
+      { key: 'idea', label: 'Just an idea', note: '', icon: 'Lightbulb', enabled: true, exclusive: true },
+    ],
+    helpTitle: 'What help do you need?',
+    helpHint: 'Pick everything you’d like us to handle.',
+    helpOptions: [
+      { key: 'editing', label: 'Editing & proofreading', note: '', icon: 'Edit3', enabled: true },
+      { key: 'design', label: 'Cover & interior design', note: '', icon: 'Palette', enabled: true },
+      { key: 'illustration', label: 'Illustration', note: '', icon: 'Image', enabled: true },
+      { key: 'printing', label: 'Printing & binding', note: '', icon: 'BookOpen', enabled: true },
+      { key: 'distribution', label: 'Distribution & listing', note: '', icon: 'Globe', enabled: true },
+      { key: 'marketing', label: 'Marketing', note: '', icon: 'Megaphone', enabled: true },
+    ],
+    detailsTitle: 'A few book details',
+    detailsHint: 'These shape your printing estimate — a rough idea is fine.',
+    colourOptions: [
+      { key: 'bw', label: 'Black & white', note: '', icon: '', enabled: true },
+      { key: 'colour', label: 'Full colour', note: '', icon: '', enabled: true },
+      { key: 'mixed', label: 'All of the above (mixed)', note: 'Mostly black & white with some colour pages', icon: '', enabled: true },
+    ],
+    bindingOptions: [
+      { key: 'paperback', label: 'Paperback', note: '', icon: '', enabled: true },
+      { key: 'hardback', label: 'Hardback', note: '', icon: '', enabled: true },
+      { key: 'both', label: 'All of the above (both)', note: 'Paperback and hardback editions', icon: '', enabled: true },
+    ],
+    copiesTitle: 'How many copies?',
+    timelineTitle: 'What’s your timeline?',
+    timelineHint: 'This helps us recommend the right path. Your production schedule is calculated from your book.',
+    timelineOptions: [
+      { key: 'asap', label: 'As soon as realistically possible', note: 'We plan the fastest standard schedule', icon: 'Clock', enabled: true },
+      { key: '3months', label: 'Within about 3 months', note: 'Most books fit comfortably', icon: 'Clock', enabled: true },
+      { key: 'flexible', label: 'Flexible', note: 'No fixed date', icon: 'Clock', enabled: true },
+    ],
+  },
   getStarted: {
     heading: 'Start your publishing journey',
     subheading: 'Tell us a little about your book and how you’d like to publish.',
@@ -542,19 +665,6 @@ export const defaultContent: SiteContent = {
       'Finished writing, ready to publish',
     ],
     ctaLabel: 'Continue',
-  },
-  welcome: {
-    enabled: true,
-    eyebrow: 'Cursive',
-    headlineLine1: 'Your story deserves',
-    headlineLine2: 'to be told.',
-    subheading:
-      'From manuscript to masterpiece — begin a publishing journey crafted around your vision, with the people who’ve guided hundreds of authors before you.',
-    ctaLabel: 'Begin Your Publishing Journey',
-    skipLabel: 'Skip intro',
-    soundEnabled: false,
-    soundUrl: '',
-    soundVolume: 0.4,
   },
   hero: {
     badge: 'Premium Self-Publishing Excellence',
@@ -628,7 +738,7 @@ export const defaultContent: SiteContent = {
       { title: 'Consultation & Planning', description: 'We review your manuscript and goals, then create a customized publishing roadmap.' },
       { title: 'Professional Editing', description: 'Our experienced editors polish your manuscript to professional standards.' },
       { title: 'Design & Formatting', description: 'Custom cover design and interior layout that makes your book stand out.' },
-      { title: 'Publication & Distribution', description: 'We handle ISBN, copyright, and distribution to major retailers worldwide.' },
+      { title: 'Publication & Distribution', description: 'We handle ISBN and distribution to major retailers worldwide.' },
       { title: 'Marketing Support', description: 'Launch strategies, promotional materials, and ongoing marketing guidance.' },
     ],
     partnershipTitle: 'Ongoing Partnership',
@@ -865,6 +975,8 @@ export const defaultContent: SiteContent = {
         ],
       },
     ],
+    // Hidden for now — switch on in Admin → Add-ons.
+    showAddOns: false,
     addOnsHeading: 'Add-ons',
     addOnsNote:
       'Anything included in a higher plan can be added to a lower one. All add-on prices exclude GST.',
@@ -986,7 +1098,7 @@ export const defaultContent: SiteContent = {
   customizer: {
     heading: 'Design Your Book',
     subheading:
-      "Customize every aspect of your book production and get real-time price estimates. See exactly what you're getting before you commit.",
+      'Choose the look and feel of your book, see a realistic timeline and get recommendations — then send your preferences to your relationship manager.',
     // Add-on model: the base production cost sits inside your chosen plan, so
     // the customizer only prices the *upgrades* you add on top. The standard
     // choice in each section is included (+₹0); only premium choices add cost.
@@ -1070,8 +1182,9 @@ export const defaultContent: SiteContent = {
         text: "What's your target launch timeline?",
         type: 'choice',
         options: [
-          { id: 'standard', label: 'Standard (8–10 weeks)', priceImpact: 0 },
-          { id: 'rush', label: 'Rush — I need it sooner', priceImpact: 1000 },
+          { id: 'standard', label: 'Standard schedule', priceImpact: 0 },
+          { id: 'date', label: 'I have a launch date or event', priceImpact: 0 },
+          { id: 'flexible', label: 'Flexible — no fixed date', priceImpact: 0 },
         ],
       },
       {
@@ -1085,6 +1198,10 @@ export const defaultContent: SiteContent = {
         ],
       },
     ],
+    submitLabel: 'Submit my preferences',
+    successTitle: 'Thank you — we’ve got your preferences',
+    successText:
+      'Your relationship manager will contact you shortly to discuss your book preferences and plan customizations.',
     explainers: {
       paper: {
         subtitle: 'GSM is simply how thick and heavy the paper is.',
@@ -1219,18 +1336,19 @@ export const defaultContent: SiteContent = {
         ],
       },
       {
-        title: 'ISBN & Copyright',
-        summary: 'Registration handled for you.',
+        title: 'ISBN & Barcode',
+        summary: 'ISBN registration handled for you.',
         description:
-          'We assign ISBNs and assist with copyright registration so your work is protected and discoverable.',
+          'We assign and register an ISBN for your book and add the barcode to your cover, so it can be listed and sold everywhere.',
         icon: 'ShieldCheck',
         children: [
           { label: 'ISBN Registration', url: '', description: 'A unique ISBN assigned and registered for your book.' },
-          { label: 'Copyright Assistance', url: '', description: 'Guidance through registering copyright in your name.' },
+          { label: 'Barcode', url: '', description: 'A retail barcode placed on your back cover.' },
         ],
       },
       {
         title: 'Distribution',
+        enabled: false,
         summary: 'Reach Amazon, Flipkart & more.',
         description:
           'Global and Indian distribution across major online retailers, libraries, and 40+ platforms to maximise your reach.',
@@ -1242,6 +1360,7 @@ export const defaultContent: SiteContent = {
       },
       {
         title: 'Marketing Support',
+        enabled: false,
         summary: 'Launch & promote with confidence.',
         description:
           'Launch strategy, press materials, and promotional assets to help your book find its readers.',

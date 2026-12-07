@@ -69,16 +69,20 @@ export function PlanComparison() {
   );
 }
 
-// Add-ons price list, grouped.
+// Add-ons price list, grouped. Hidden unless switched on in Admin → Add-ons;
+// individual items (and empty groups) can be hidden too.
 export function PlanAddOns() {
   const { pricing } = useContent();
-  if (!pricing.addOns.length) return null;
+  const groups = pricing.addOns
+    .map((g) => ({ ...g, items: g.items.filter((it) => it.enabled !== false) }))
+    .filter((g) => g.items.length > 0);
+  if (!pricing.showAddOns || !groups.length) return null;
   return (
     <section id="add-ons" className="scroll-mt-28 mt-16">
       <h3 className="text-2xl md:text-3xl font-bold text-gray-900 text-center mb-2">{pricing.addOnsHeading}</h3>
       <p className="text-center text-sm text-gray-500 mb-6 max-w-2xl mx-auto">{pricing.addOnsNote}</p>
       <div className="grid md:grid-cols-2 gap-6">
-        {pricing.addOns.map((g) => (
+        {groups.map((g) => (
           <div key={g.group} className="bg-white rounded-2xl shadow-lg p-6">
             <h4 className="font-bold text-gray-900 mb-2">{g.group}</h4>
             <ul className="divide-y divide-gray-100">

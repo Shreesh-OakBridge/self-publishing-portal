@@ -49,12 +49,13 @@ function IconPickerField({
 
 const SECTION_LABELS: Record<string, string> = {
   branding: 'Logo & Branding',
-  welcome: 'Welcome Screen (intro)',
   getStarted: 'Get Started (funnel)',
   hero: 'Hero / Banner',
   valueProps: 'Value Proposition',
   video: 'Process & Video',
   confidenceBar: 'Confidence Bar',
+  milestones: 'Homepage Milestones (timeline banner)',
+  editorialSample: 'Editing Sample',
   services: 'Services',
   journeys: 'Journeys (Choose Your Journey)',
   authorHub: 'Author Hub',
@@ -91,7 +92,6 @@ const MEDIA_FIELDS: Record<string, { label: string; accept: 'image' | 'video' | 
   logoUrl: { label: 'Logo Image', accept: 'image' },
   coverUrl: { label: 'Book Cover Image', accept: 'image' },
   bannerUrl: { label: 'Banner Image', accept: 'image' },
-  soundUrl: { label: 'Brand Sound (MP3)', accept: 'audio' },
   photoUrl: { label: 'Photo', accept: 'image' },
   sampleImageUrl: { label: 'Edited Sample Page (image)', accept: 'image' },
 };
@@ -370,7 +370,7 @@ export default function ContentEditor() {
   // `homeLayout` (Layout tab) and `navigation` (Navigation Management tab) have
   // their own dedicated editors, so they're not shown in the generic list here.
   const sections = useMemo(
-    () => (Object.keys(content) as (keyof SiteContent)[]).filter((k) => k !== 'homeLayout' && k !== 'navigation'),
+    () => (Object.keys(content) as (keyof SiteContent)[]).filter((k) => k !== 'homeLayout' && k !== 'navigation' && k !== 'planner'),
     [content]
   );
   const [active, setActive] = useState<keyof SiteContent>(sections[0]);
