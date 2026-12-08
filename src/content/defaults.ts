@@ -93,6 +93,18 @@ export interface AddOnGroup {
   items: AddOnItem[];
 }
 
+export interface UpgradeNudgeContent {
+  enabled: boolean;
+  title: string;
+  text: string;
+  // Shown only while the book is early in production (before design starts).
+  urgencyText: string;
+  ctaLabel: string;
+  compareLabel: string;
+  // Shown instead when the author is already on the top plan.
+  topPlanText: string;
+}
+
 export interface PricingContent {
   heading: string;
   subheading: string;
@@ -107,6 +119,10 @@ export interface PricingContent {
   addOns: AddOnGroup[];
   faqHeading: string;
   faqs: FaqItem[];
+  // Logged-in authors: their plan is highlighted in the header and on /plans,
+  // with a nudge to upgrade to the next plan. {plan} and {next} are replaced
+  // with plan names.
+  upgradeNudge: UpgradeNudgeContent;
   imprintsHeading: string;
   imprints: ImprintItem[];
 }
@@ -1041,6 +1057,15 @@ export const defaultContent: SiteContent = {
         ],
       },
     ],
+    upgradeNudge: {
+      enabled: true,
+      title: 'Unlock more with {next}',
+      text: 'Authors who move up to {next} get the extras below for their book. Your relationship manager will walk you through the upgrade.',
+      urgencyText: 'Upgrade window open: plans are easiest to upgrade before design begins on your book.',
+      ctaLabel: 'Request an upgrade',
+      compareLabel: 'Compare plans',
+      topPlanText: 'You’re on our most complete plan. Your relationship manager is here for anything you need.',
+    },
     faqHeading: 'Plans, payment & policies',
     faqs: [
       { question: 'Are prices inclusive of GST?', answer: 'No. All prices exclude applicable GST (18%), which is added at checkout.' },

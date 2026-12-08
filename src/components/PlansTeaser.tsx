@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import UpgradeNudge from './UpgradeNudge';
+import { useCurrentPlan } from '../lib/useCurrentPlan';
 import { ArrowRight, Check, Sparkles, Table2, PlusCircle } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
 import { useAuth } from '../lib/auth';
@@ -40,6 +42,7 @@ const statusColor = (s: string) =>
 export default function PlansTeaser() {
   const { pricing, customizer, projectWorkspace } = useContent();
   const { user } = useAuth();
+  const planInfo = useCurrentPlan();
   const [order, setOrder] = useState<CurrentOrder | null>(null);
   const [addons, setAddons] = useState<PurchasedAddons | null>(null);
   const [loadingOrder, setLoadingOrder] = useState(!!user);
@@ -173,6 +176,13 @@ export default function PlansTeaser() {
                       Add-ons total: +₹{addons.estimated_price.toLocaleString()}
                     </p>
                   ) : null}
+                </div>
+              )}
+
+              {/* Nudge to the next plan (only for a bought plan) */}
+              {planInfo.plan?.name === order!.plan && planInfo.nextPlan && (
+                <div className="mb-6">
+                  <UpgradeNudge info={planInfo} hidePlan source="home-plan-card" />
                 </div>
               )}
 

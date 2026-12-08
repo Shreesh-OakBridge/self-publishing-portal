@@ -49,7 +49,7 @@ export default function TalkToUsModal({
     }
     setSubmitting(true);
     setError('');
-    const composed = [message.trim(), '--- From the instant estimate ---', context]
+    const composed = [message.trim(), '--- Details ---', context]
       .filter(Boolean)
       .join('\n\n');
     const { error: err } = await supabase.from('publishing_leads').insert([

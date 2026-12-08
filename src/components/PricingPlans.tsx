@@ -8,6 +8,8 @@ import { track } from '../lib/track';
 import AuthModal from './AuthModal';
 import TalkToUsModal from './TalkToUsModal';
 import { PlanComparison, PlanAddOns, PlanFaq } from './PlanSections';
+import { UpgradeRequestModal } from './UpgradeNudge';
+import { useCurrentPlan } from '../lib/useCurrentPlan';
 
 const planIcons = [Zap, Rocket, Crown, Sparkles];
 // One brand palette — gold through to ink brown.
@@ -37,6 +39,9 @@ function PlanCard({
   onSelect,
   onCollapse,
   onGetStarted,
+  isCurrent = false,
+  isUpgrade = false,
+  onUpgrade,
 }: {
   plan: PricingPlan;
   planIndex: number;
@@ -44,6 +49,10 @@ function PlanCard({
   onSelect: (name: string) => void;
   onCollapse: () => void;
   onGetStarted: (name: string) => void;
+  // Signed-in author: the plan they bought, and the next one up.
+  isCurrent?: boolean;
+  isUpgrade?: boolean;
+  onUpgrade?: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const Icon = planIcons[planIndex % planIcons.length];
@@ -64,6 +73,10 @@ function PlanCard({
 
   const ringClass = isSelected
     ? 'ring-4 ring-amber-500 shadow-2xl'
+    : isCurrent
+    ? 'ring-4 ring-stone-700'
+    : isUpgrade
+    ? 'ring-4 ring-orange-400 shadow-2xl'
     : plan.popular
     ? 'ring-4 ring-amber-400'
     : 'ring-1 ring-transparent';
@@ -83,12 +96,24 @@ function PlanCard({
         className={`h-9 flex items-center justify-center text-white font-bold text-sm ${
           isSelected
             ? 'bg-gradient-to-r from-amber-600 to-amber-800'
+            : isCurrent
+            ? 'bg-stone-800'
+            : isUpgrade
+            ? 'bg-gradient-to-r from-orange-500 to-red-500'
             : plan.popular
             ? 'bg-gradient-to-r from-amber-500 to-amber-700'
             : ''
         }`}
       >
-        {isSelected ? '✓ SELECTED' : plan.popular ? 'MOST POPULAR' : ''}
+        {isSelected
+          ? '✓ SELECTED'
+          : isCurrent
+          ? '✓ YOUR PLAN'
+          : isUpgrade
+          ? '⬆ RECOMMENDED UPGRADE'
+          : plan.popular
+          ? 'MOST POPULAR'
+          : ''}
       </div>
 
       <div className="p-8">
@@ -106,15 +131,28 @@ function PlanCard({
           {!quote && <span className="text-sm text-gray-500">+ GST</span>}
         </div>
 
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onGetStarted(plan.name);
-          }}
-          className={`w-full bg-gradient-to-r ${color} text-white py-3 rounded-xl font-semibold hover:shadow-lg transition-all mb-6`}
-        >
-          {quote ? 'Request a quote' : 'Get Started'}
-        </button>
+        {isCurrent ? (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              go('/account#orders');
+            }}
+            className="w-full border-2 border-stone-700 text-stone-800 py-3 rounded-xl font-semibold hover:bg-stone-50 transition-all mb-6"
+          >
+            Your current plan · Manage
+          </button>
+        ) : (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isUpgrade && onUpgrade) onUpgrade();
+              else onGetStarted(plan.name);
+            }}
+            className={`w-full bg-gradient-to-r ${color} text-white py-3 rounded-xl font-semibold hover:shadow-lg transition-all mb-6`}
+          >
+            {isUpgrade ? `Upgrade to ${plan.name}` : quote ? 'Request a quote' : 'Get Started'}
+          </button>
+        )}
 
         <div className="space-y-4">
           <h4 className="font-bold text-gray-900 text-lg border-b pb-2">What's Included:</h4>
@@ -164,6 +202,8 @@ function PlanCard({
 export default function PricingPlans() {
   const { pricing } = useContent();
   const { user } = useAuth();
+  const planInfo = useCurrentPlan();
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [pendingPlan, setPendingPlan] = useState<string | null>(null);
   // Quote-based plan (e.g. Custom) the visitor wants to talk to us about.
@@ -192,6 +232,17 @@ export default function PricingPlans() {
   // sign up first (an account is needed to pay). Quote-based plans (e.g.
   // Custom) open a public "talk to us" form instead — no login needed.
   const handleGetStarted = (plan: string) => {
+    // Signed-in author: their own plan → manage it; the next plan up → an
+    // upgrade request to their relationship manager (not a second purchase).
+    if (planInfo.plan?.name === plan) {
+      go('/account#orders');
+      return;
+    }
+    if (pricing.upgradeNudge.enabled && planInfo.nextPlan?.name === plan) {
+      track('click_event', { label: 'upgrade_request', from: planInfo.plan?.name ?? null, to: plan, source: 'plans-page' });
+      setUpgradeOpen(true);
+      return;
+    }
     const p = pricing.plans.find((pl) => pl.name === plan);
     if (p && isQuotePlan(p.price)) {
       track('click_event', { label: 'plan_request_quote', plan });
@@ -227,6 +278,12 @@ export default function PricingPlans() {
               onSelect={(name) => setSelectedPlan(name)}
               onCollapse={() => setSelectedPlan(null)}
               onGetStarted={handleGetStarted}
+              isCurrent={planInfo.plan?.name === plan.name}
+              isUpgrade={pricing.upgradeNudge.enabled && planInfo.nextPlan?.name === plan.name}
+              onUpgrade={() => {
+                track('click_event', { label: 'upgrade_request', from: planInfo.plan?.name ?? null, to: plan.name, source: 'plans-page' });
+                setUpgradeOpen(true);
+              }}
             />
           ))}
         </div>
@@ -242,10 +299,20 @@ export default function PricingPlans() {
                 onClick={() => setDetailPlan(plan)}
                 className="relative bg-white rounded-2xl shadow-lg p-4 text-left flex flex-col hover:shadow-xl transition-shadow"
               >
-                {plan.popular && (
-                  <span className="absolute top-2 right-2 bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                    POPULAR
+                {planInfo.plan?.name === plan.name ? (
+                  <span className="absolute top-2 right-2 bg-stone-800 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                    YOUR PLAN
                   </span>
+                ) : pricing.upgradeNudge.enabled && planInfo.nextPlan?.name === plan.name ? (
+                  <span className="absolute top-2 right-2 bg-gradient-to-r from-orange-500 to-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                    UPGRADE
+                  </span>
+                ) : (
+                  plan.popular && (
+                    <span className="absolute top-2 right-2 bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                      POPULAR
+                    </span>
+                  )
                 )}
                 <div className={`w-10 h-10 bg-gradient-to-br ${color} rounded-xl flex items-center justify-center mb-3`}>
                   <Icon className="w-5 h-5 text-white" />
@@ -369,6 +436,8 @@ export default function PricingPlans() {
         name={(user?.user_metadata?.full_name as string) || undefined}
         email={user?.email || undefined}
       />
+
+      <UpgradeRequestModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} info={planInfo} source="plans-page" />
 
       <AuthModal
         open={authOpen}

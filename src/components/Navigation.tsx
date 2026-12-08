@@ -12,12 +12,15 @@ import {
   LogOut,
   User,
   Award,
+  Crown,
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../lib/auth';
 import { useContent } from '../content/ContentProvider';
 import { go, stripBase, withBase } from '../lib/basePath';
 import { linkKind } from '../lib/navLinks';
+import { useCurrentPlan } from '../lib/useCurrentPlan';
+import UpgradeNudge, { UpgradeRequestModal } from './UpgradeNudge';
 
 export default function Navigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -28,7 +31,21 @@ export default function Navigation() {
   // Index of the service row currently showing its second-level (child) flyout.
   const [openChild, setOpenChild] = useState<number | null>(null);
   const { user, isAdmin, signOut } = useAuth();
-  const { branding, services, navigation } = useContent();
+  const { branding, services, navigation, pricing } = useContent();
+  // Signed-in authors (not admins): no Services menu, and the Plans tab becomes
+  // their highlighted current plan with an upgrade nudge.
+  const isMember = !!user && !isAdmin;
+  const planInfo = useCurrentPlan();
+  const myPlan = isMember ? planInfo.plan : null;
+  const showNudgeDot = !!myPlan && !!planInfo.nextPlan && pricing.upgradeNudge.enabled;
+  const [planOpen, setPlanOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const headerItems = navigation.header.filter((it) => it.enabled && !(isMember && it.url === '/services'));
+  const requestUpgrade = () => {
+    setPlanOpen(false);
+    setIsMenuOpen(false);
+    setUpgradeOpen(true);
+  };
 
   // Author's first name + initial for the account button.
   const firstName = (
@@ -138,6 +155,7 @@ export default function Navigation() {
     }`;
 
   return (
+    <>
     <nav
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled || !isHome
@@ -162,9 +180,41 @@ export default function Navigation() {
 
           {/* Desktop nav — content-driven (Admin → Navigation Management) */}
           <div className="hidden md:flex items-center space-x-9">
-            {navigation.header
-              .filter((it) => it.enabled)
-              .map((it) => {
+            {headerItems.map((it) => {
+                // Signed-in author with a plan: Plans → their highlighted plan + upgrade nudge.
+                if (it.url === '/plans' && myPlan) {
+                  return (
+                    <div
+                      key="my-plan"
+                      className="relative"
+                      onMouseEnter={() => setPlanOpen(true)}
+                      onMouseLeave={() => setPlanOpen(false)}
+                    >
+                      <button
+                        onClick={() => setPlanOpen((o) => !o)}
+                        aria-haspopup="dialog"
+                        aria-expanded={planOpen}
+                        className="relative inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-700 text-white text-sm font-semibold pl-2.5 pr-3 py-1.5 shadow-sm ring-2 ring-amber-200 hover:from-amber-600 hover:to-amber-800 transition-colors"
+                      >
+                        <Crown className="w-4 h-4" />
+                        {myPlan.name} plan
+                        {showNudgeDot && (
+                          <span className="absolute -top-1 -right-1 flex h-3 w-3" aria-label="Upgrade available">
+                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-75" />
+                            <span className="relative inline-flex h-3 w-3 rounded-full bg-red-500 ring-2 ring-white" />
+                          </span>
+                        )}
+                      </button>
+                      {planOpen && (
+                        <div className="absolute left-1/2 -translate-x-1/2 top-full pt-3 z-50">
+                          <div role="dialog" aria-label="Your plan" className="w-80 bg-white rounded-2xl shadow-xl border border-gray-100 p-4">
+                            <UpgradeNudge info={planInfo} source="header" onRequestUpgrade={requestUpgrade} />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 // The Services item keeps its hover mega-dropdown.
                 if (it.url === '/services') {
                   return (
@@ -338,13 +388,17 @@ export default function Navigation() {
       {isMenuOpen && (
         <div className="md:hidden bg-white border-t shadow-lg">
           <div className="px-4 py-4 space-y-2">
-            {navigation.header
-              .filter((it) => it.enabled)
-              .map((it) => (
+            {headerItems.map((it) =>
+              it.url === '/plans' && myPlan ? (
+                <div key="m-my-plan" className="my-2 rounded-2xl border border-amber-200 p-3">
+                  <UpgradeNudge info={planInfo} compact source="mobile-menu" onRequestUpgrade={requestUpgrade} />
+                </div>
+              ) : (
                 <button key={`m-${it.label}-${it.url}`} onClick={() => onNav(it.url)} className={mobileLink(linkActive(it.url))}>
                   {it.label}
                 </button>
-              ))}
+              ),
+            )}
             <div className="pt-2 space-y-2">
               {isAdmin ? (
                 <button
@@ -399,5 +453,8 @@ export default function Navigation() {
         </div>
       )}
     </nav>
+    {/* Outside <nav>: its backdrop-blur would otherwise trap the fixed modal. */}
+    <UpgradeRequestModal open={upgradeOpen} onClose={() => setUpgradeOpen(false)} info={planInfo} source="header" />
+    </>
   );
 }
