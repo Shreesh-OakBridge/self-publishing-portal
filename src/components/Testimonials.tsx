@@ -1,20 +1,53 @@
 import type { Key } from 'react';
-import { Quote, Star } from 'lucide-react';
+import { Quote, Star, PenLine, ArrowRight } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
 import { TestimonialItem } from '../content/defaults';
+import { go } from '../lib/basePath';
 
 // With enough testimonials and auto-rotate on, the cards glide as a seamless,
 // never-ending marquee (pauses on hover); the admin "rotateSeconds" sets the
 // pace. Otherwise it's a static / manually-scrollable row.
-export default function Testimonials() {
+// Homepage section (hidden until there are testimonials), or — with
+// `page` — the /testimonials page: a full grid, with a friendly empty state
+// so the page never looks broken before real stories are added.
+export default function Testimonials({ page = false }: { page?: boolean }) {
   const { testimonials } = useContent();
   const items = testimonials.items;
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    if (!page) return null;
+    return (
+      <section className="py-20 px-4">
+        <div className="max-w-2xl mx-auto text-center">
+          <span className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center mx-auto mb-5">
+            <PenLine className="w-7 h-7" />
+          </span>
+          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-3">{testimonials.heading}</h1>
+          <p className="text-lg text-gray-600 mb-8">
+            Our authors’ stories are on their way. Be one of the first — start with a free manuscript assessment.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              onClick={() => go('/#submit')}
+              className="inline-flex items-center gap-2 bg-amber-600 text-white px-6 py-3 rounded-full font-semibold hover:bg-amber-700"
+            >
+              Get a free assessment <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => go('/portfolio')}
+              className="inline-flex items-center gap-2 border border-gray-300 text-gray-700 px-6 py-3 rounded-full font-semibold hover:bg-gray-50"
+            >
+              See our portfolio
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const overflow = items.length > 3;
   const autoRotate = testimonials.autoRotate ?? true;
   const rotateSeconds = testimonials.rotateSeconds ?? 4;
-  const scrolling = autoRotate && overflow;
+  const scrolling = !page && autoRotate && overflow;
   const duration = Math.max(16, items.length * Math.max(1, rotateSeconds));
 
   const Card = (t: TestimonialItem, key: Key, extra = '') => (
@@ -58,7 +91,11 @@ export default function Testimonials() {
     <section id="testimonials" className="py-20 px-4 bg-white">
       <div className="max-w-7xl mx-auto">
         <div className="text-center mb-14">
-          <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-4">{testimonials.heading}</h2>
+          {page ? (
+            <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-4">{testimonials.heading}</h1>
+          ) : (
+            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-4">{testimonials.heading}</h2>
+          )}
           <p className="text-lg text-gray-600 max-w-2xl mx-auto">{testimonials.subheading}</p>
         </div>
 
@@ -73,9 +110,13 @@ export default function Testimonials() {
             </div>
           </div>
         ) : (
-          <div className="flex md:flex-wrap md:justify-center gap-5 md:gap-8 overflow-x-auto md:overflow-visible -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide">
-            {items.map((t, i) => Card(t, i, 'w-[83%] sm:w-[340px]'))}
-          </div>
+          page ? (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">{items.map((t, i) => Card(t, i))}</div>
+          ) : (
+            <div className="flex md:flex-wrap md:justify-center gap-5 md:gap-8 overflow-x-auto md:overflow-visible -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide">
+              {items.map((t, i) => Card(t, i, 'w-[83%] sm:w-[340px]'))}
+            </div>
+          )
         )}
       </div>
     </section>

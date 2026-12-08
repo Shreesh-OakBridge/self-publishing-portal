@@ -279,6 +279,12 @@ function App() {
         <BlogPost slug={decodeURIComponent(path.slice('/blog/'.length))} />
       </SubPage>
     );
+  if (path === '/testimonials')
+    return (
+      <SubPage crumb="Author Stories">
+        <Testimonials page />
+      </SubPage>
+    );
   if (path === '/plans')
     return (
       <SubPage crumb="Plans">

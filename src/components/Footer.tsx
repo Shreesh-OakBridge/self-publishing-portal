@@ -4,8 +4,8 @@ import { Mail, Phone, MapPin, Facebook, Instagram, Linkedin, Twitter, Youtube, S
 import { useContent } from '../content/ContentProvider';
 import type { NavLink } from '../content/defaults';
 import { supabase } from '../lib/supabase';
-import { go, withBase, stripBase } from '../lib/basePath';
-import { linkKind } from '../lib/navLinks';
+import { withBase } from '../lib/basePath';
+import { linkKind, navigateToSection } from '../lib/navLinks';
 
 export default function Footer() {
   const { footer, branding, navigation } = useContent();
@@ -37,13 +37,7 @@ export default function Footer() {
     setSubState('done');
   };
 
-  const goToSection = (id: string) => {
-    if (stripBase(window.location.pathname) === '') {
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-    } else {
-      go(`/#${id}`);
-    }
-  };
+  const goToSection = (id: string) => navigateToSection(id);
 
   const heading = 'text-xs font-bold uppercase tracking-wider text-gray-500 mb-5';
   const link = 'text-gray-300 hover:text-amber-500 transition-colors';

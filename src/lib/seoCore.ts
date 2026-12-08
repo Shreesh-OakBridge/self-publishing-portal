@@ -45,6 +45,7 @@ export const CRUMB_LABELS: Record<string, string> = {
   '/privacy': 'Privacy Policy',
   '/publishing-agreement': 'Publishing Agreement',
   '/customize': 'Design Your Book',
+  '/testimonials': 'Author Stories',
 };
 
 // ── helpers ─────────────────────────────────────────────────────────────
@@ -131,6 +132,13 @@ export function buildSeo(path: string, c: SiteContent, post?: BlogPostMeta | nul
       return { title: t('Design Your Book — Paper, Cover, Size & Timeline'), description: d(c.customizer.subheading) };
     case '/blog':
       return { title: t('Self-Publishing Blog'), description: d(c.blog.subheading) };
+    case '/testimonials':
+      // Thin until real stories exist — keep it out of search until then.
+      return {
+        title: t('Author Stories & Testimonials'),
+        description: d(c.testimonials.subheading),
+        noindex: c.testimonials.items.length === 0,
+      };
     case '/royalty-calculator':
       return { title: t('Royalty Calculator'), description: d(c.royaltyCalc.subheading), noindex: true };
     case '/login':
@@ -454,6 +462,7 @@ export function indexableRoutes(c: SiteContent, posts: BlogPostMeta[] = []): str
     '/about',
     '/blog',
     ...posts.map((p) => `/blog/${p.slug}`),
+    ...(c.testimonials.items.length ? ['/testimonials'] : []),
     '/terms',
     '/privacy',
     '/publishing-agreement',

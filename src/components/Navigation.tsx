@@ -18,7 +18,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../lib/auth';
 import { useContent } from '../content/ContentProvider';
 import { go, stripBase, withBase } from '../lib/basePath';
-import { linkKind } from '../lib/navLinks';
+import { linkKind, navigateToSection } from '../lib/navLinks';
 import { useCurrentPlan } from '../lib/useCurrentPlan';
 import UpgradeNudge, { UpgradeRequestModal } from './UpgradeNudge';
 
@@ -106,11 +106,7 @@ export default function Navigation() {
 
   const goToSection = (id: string) => {
     setIsMenuOpen(false);
-    if (isHome) {
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-    } else {
-      go(`/#${id}`);
-    }
+    navigateToSection(id);
   };
 
   const goTo = (p: string) => {
@@ -139,6 +135,7 @@ export default function Navigation() {
     if (kind === 'section') return isActive(url.slice(1));
     if (kind === 'external') return false;
     if (url === '/blog') return path === '/blog' || path.startsWith('/blog/');
+    if (url === '#testimonials') return path === '/testimonials' || isActive('testimonials');
     return path === url;
   };
 

@@ -204,6 +204,13 @@ function bodyFor(route, post) {
   } else if (route === '/portfolio') {
     h.push(`<h1>${esc(c.portfolio.heading)}</h1><p>${esc(c.portfolio.subheading)}</p>`);
     h.push(ul(c.portfolio.items.map((b) => `<em>${esc(b.title)}</em> by ${esc(b.author)}${b.category ? ` (${esc(b.category)})` : ''}`)));
+  } else if (route === '/testimonials') {
+    h.push(`<h1>${esc(c.testimonials.heading)}</h1><p>${esc(c.testimonials.subheading)}</p>`);
+    h.push(
+      c.testimonials.items
+        .map((t) => `<blockquote><p>${esc(t.quote)}</p><footer>— ${esc(t.name)}${t.role ? `, ${esc(t.role)}` : ''}</footer></blockquote>`)
+        .join(''),
+    );
   } else if (route === '/faq') {
     h.push(`<h1>${esc(c.faq.title)}</h1><p>${esc(c.faq.subtitle)}</p>${faqHtml(c.faq.items)}`);
   } else if (route === '/blog') {
