@@ -1,4 +1,17 @@
+# Cursive — https://cursivepublishing.com
+# Public pages are open to all crawlers, including AI answer engines
+# (see /llms.txt). Private, account and transactional areas are excluded.
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /checkout
+Disallow: /project
+Disallow: /hub
+Disallow: /login
+Disallow: /signup
+Disallow: /reset-password
+Disallow: /quote
+Disallow: /royalty-calculator
 
 Sitemap: https://cursivepublishing.com/sitemap.xml
