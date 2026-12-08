@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Calendar, Loader2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { go, withBase } from '../lib/basePath';
+import { go } from '../lib/basePath';
 import { renderMarkdown } from '../lib/richtext';
 import { SITE_URL, SITE_NAME } from '../lib/seo';
 

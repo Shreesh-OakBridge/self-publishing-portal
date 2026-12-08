@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Check, Crown, Zap, Rocket, Sparkles, ChevronDown, ChevronUp, X, ArrowRight, Table2 } from 'lucide-react';
+import { Check, Crown, Zap, Rocket, Sparkles, ChevronDown, ChevronUp, X, Table2 } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
 import type { PricingPlan } from '../content/defaults';
 import { useAuth } from '../lib/auth';

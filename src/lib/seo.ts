@@ -92,7 +92,8 @@ function buildSeo(path: string, c: SiteContent): SeoResult {
     case '/reset-password':
       return { title: t('Reset Password'), description: 'Set a new password.', noindex: true };
     default:
-      return { title: SITE_NAME, description: c.hero.subheading };
+      // Unknown URL → the 404 page; keep it out of search results.
+      return { title: t('Page not found'), description: c.hero.subheading, noindex: true };
   }
 }
 

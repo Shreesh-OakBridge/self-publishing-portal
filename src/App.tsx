@@ -20,6 +20,7 @@ import HomeManuscriptSection from './components/HomeManuscriptSection';
 import Testimonials from './components/Testimonials';
 import ConfidenceBar from './components/ConfidenceBar';
 import PortfolioSection from './components/PortfolioSection';
+import NotFound from './components/NotFound';
 import { HomePaths, RoyaltyEstimator, HomeFaq, EditorialSample, HomeMilestones } from './components/HomeSections';
 import ServicesPage from './components/ServicesPage';
 import PortfolioPage from './components/PortfolioPage';
@@ -327,7 +328,12 @@ function App() {
       </SubPage>
     );
 
-  return <HomePage />;
+  if (path === '') return <HomePage />;
+  return (
+    <SubPage>
+      <NotFound />
+    </SubPage>
+  );
 }
 
 export default App;
