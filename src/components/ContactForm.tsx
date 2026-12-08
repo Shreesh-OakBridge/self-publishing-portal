@@ -4,14 +4,17 @@ import { supabase } from '../lib/supabase';
 import { useContent } from '../content/ContentProvider';
 
 export default function ContactForm() {
-  const { contact, pricing } = useContent();
+  const { contact, pricing, getStarted } = useContent();
+  // Script readiness options (shared with Get Started; editable in Admin →
+  // Site Content → Get Started → Statuses).
+  const readiness = getStarted.statuses;
   const [formData, setFormData] = useState({
     full_name: '',
     email: '',
     phone: '',
     manuscript_title: '',
     genre: '',
-    manuscript_status: 'draft',
+    manuscript_status: '',
     preferred_plan: '',
     message: '',
   });
@@ -47,6 +50,10 @@ export default function ContactForm() {
       setError('Please enter a valid email address.');
       return;
     }
+    if (!formData.manuscript_status) {
+      setError('Please tell us where your manuscript stands.');
+      return;
+    }
 
     setIsSubmitting(true);
     setError('');
@@ -65,7 +72,7 @@ export default function ContactForm() {
         phone: '',
         manuscript_title: '',
         genre: '',
-        manuscript_status: 'draft',
+        manuscript_status: '',
         preferred_plan: '',
         message: '',
       });
@@ -234,7 +241,7 @@ export default function ContactForm() {
 
       <div className="mb-6">
         <label htmlFor="manuscript_status" className="block text-gray-700 font-semibold mb-2">
-          Manuscript Status *
+          Script readiness *
         </label>
         <select
           id="manuscript_status"
@@ -244,11 +251,14 @@ export default function ContactForm() {
           required
           className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none transition-all"
         >
-          <option value="draft">Draft - Still writing</option>
-          <option value="first_draft">First Draft Complete</option>
-          <option value="revised">Revised - Ready for editing</option>
-          <option value="completed">Completed & Polished</option>
-          <option value="idea">Just an idea - Early stages</option>
+          <option value="" disabled>
+            Select one
+          </option>
+          {readiness.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
+          ))}
         </select>
       </div>
 

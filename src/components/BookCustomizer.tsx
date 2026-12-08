@@ -8,7 +8,8 @@ import { useContent } from '../content/ContentProvider';
 import type { CustomizerOption, CustomizerSize, PricingPlan } from '../content/defaults';
 import CustomizeQuestionnaire from './CustomizeQuestionnaire';
 import { normalizeQuestions, questionnairePriceImpact, describeAnswers } from '../lib/customizerQuestions';
-import { estimateTimeline, weeksRange, type ImageLevel } from '../lib/timeline';
+import { estimateTimeline, weeksRange, planTimeline, type ImageLevel } from '../lib/timeline';
+import InfoTip from './InfoTip';
 import { track } from '../lib/track';
 
 interface CustomizationData {
@@ -103,10 +104,15 @@ function getSuggestions(c: CustomizationData, ans: Answers): Suggestion[] {
   return [...actionable, ...tips.slice(0, 2)];
 }
 
-// Which plan suits this book (fixed-price plans in display order).
+// Typical trade-paperback density, to turn a word count into pages.
+const WORDS_PER_PAGE = 300;
+
+// Which plan suits this book: the needs score picks a tier, then the book's
+// page count bumps it up to the first plan whose allowance (maxPages) fits.
 function recommendPlan(plans: PricingPlan[], c: CustomizationData, ans: Answers): { plan: PricingPlan; reason: string } | null {
   const fixed = plans.filter((p) => !isQuotePlan(p.price));
   if (!fixed.length) return null;
+  const pages = ans.wordsGiven ? Math.ceil(ans.words / WORDS_PER_PAGE) : 0;
   let score = 0;
   const why: string[] = [];
   if (ans.words > 100000) { score += 1; why.push('a longer manuscript'); }
@@ -115,8 +121,17 @@ function recommendPlan(plans: PricingPlan[], c: CustomizationData, ans: Answers)
   if (['illustrated', 'custom'].includes(c.layoutOption)) { score += 1; why.push('a designed layout'); }
   if (c.binding === 'hardback' || ['foil', 'embossed'].includes(c.coverDesign)) { score += 1; why.push('premium finishing'); }
   const idx = Math.min(fixed.length - 1, score <= 1 ? 0 : score <= 3 ? 1 : 2);
+  let plan = fixed[idx];
+  if (pages && plan.maxPages && pages > plan.maxPages) {
+    // Smallest plan at or above the needs tier whose page allowance fits;
+    // beyond every allowance, the quote-based plan (if any) fits best.
+    const order = plans.indexOf(plan);
+    const fits = plans.slice(order).find((p) => !p.maxPages || pages <= p.maxPages);
+    plan = fits ?? plans[plans.length - 1];
+    why.unshift(`about ${pages} pages`);
+  }
   const reason = why.length ? `Best fit for ${why.slice(0, 3).join(', ')}.` : 'Covers everything a straightforward book needs.';
-  return { plan: fixed[idx], reason };
+  return { plan, reason };
 }
 
 function SectionHelp({ info }: { info?: { subtitle: string; body: string } }) {
@@ -236,6 +251,10 @@ export default function BookCustomizer() {
 
   const suggestions = getSuggestions(customization, ans);
   const planRec = recommendPlan(pricing.plans, customization, ans);
+  // Timeline follows the chosen plan, else the recommended one (a plan with a
+  // fixed turnaround, e.g. Starter = 21 days, overrides the calculation).
+  const effectivePlan = pricing.plans.find((p) => p.name === selectedPlanName) ?? planRec?.plan ?? null;
+  const tl = planTimeline(effectivePlan, schedule);
 
   // Internal only: indicative add-on cost saved for the team (never shown).
   const internalAddOnCost = () => {
@@ -271,7 +290,7 @@ export default function BookCustomizer() {
       `Cover: ${nameOf(coverDesigns, customization.coverDesign)}`,
       `Layout: ${nameOf(layoutOptions, customization.layoutOption)}`,
       `Size: ${nameOf(bookSizes, customization.bookSize)}`,
-      `Estimated timeline: ${weeksRange(schedule)}`,
+      `Estimated timeline: ${tl.label}${tl.fixed ? ` (${effectivePlan?.name} plan; calculated ${weeksRange(schedule)})` : ''}`,
       ...describeAnswers(questions, answers).map((qa) => `${qa.question} ${qa.answer}`),
     ].join('\n');
 
@@ -332,11 +351,22 @@ export default function BookCustomizer() {
                 <p className="text-sm font-semibold text-gray-600 flex items-center gap-1.5">
                   <Clock className="w-4 h-4 text-amber-700" /> Your estimated timeline
                 </p>
-                <p className="text-3xl font-bold text-amber-800 mt-1">{weeksRange(schedule)}</p>
-                <p className="text-xs text-gray-500 mt-1">
-                  For about {ans.words.toLocaleString('en-IN')} words
-                  {ans.wordsGiven ? '' : ' (typical book — add your word count)'}. Updates as you answer and choose options below.
+                <p className="text-3xl font-bold text-amber-800 mt-1 inline-flex items-center gap-1.5">
+                  {tl.label}
+                  {tl.fixed && <InfoTip text={tl.note} tone="light" />}
                 </p>
+                {tl.fixed ? (
+                  <p className="text-xs text-gray-500 mt-1">
+                    {effectivePlan?.name} plan turnaround. On other plans, about {weeksRange(schedule)} for{' '}
+                    {ans.words.toLocaleString('en-IN')} words.
+                  </p>
+                ) : (
+                  <p className="text-xs text-gray-500 mt-1">
+                    For about {ans.words.toLocaleString('en-IN')} words
+                    {ans.wordsGiven ? '' : ' (typical book — add your word count)'}. Updates as you answer and choose options below.
+                  </p>
+                )}
+                {!tl.fixed && (
                 <details className="mt-2 group">
                   <summary className="text-xs font-semibold text-amber-700 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                     See the breakdown
@@ -352,6 +382,7 @@ export default function BookCustomizer() {
                     ))}
                   </ul>
                 </details>
+                )}
               </div>
             }
           />

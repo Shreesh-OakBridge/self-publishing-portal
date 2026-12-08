@@ -80,3 +80,16 @@ export function estimateTimeline(i: TimelineInput): TimelineEstimate {
 }
 
 export const weeksRange = (t: TimelineEstimate) => `${t.minWeeks}–${t.maxWeeks} weeks`;
+
+// A plan with a fixed turnaround (e.g. Starter = 21 days) overrides the
+// calculated estimate; otherwise the calculated weeks range is shown.
+export function planTimeline(
+  plan: { name: string; turnaroundDays?: number } | null | undefined,
+  t: TimelineEstimate,
+): { label: string; fixed: boolean; note: string } {
+  const days = plan?.turnaroundDays;
+  if (plan && days && days > 0) {
+    return { label: `${days} days`, fixed: true, note: `Applicable in case of the ${plan.name} plan.` };
+  }
+  return { label: weeksRange(t), fixed: false, note: '' };
+}

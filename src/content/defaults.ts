@@ -59,6 +59,11 @@ export interface PricingPlan {
   popular: boolean;
   royaltyRate: number;
   features: string[];
+  // Optional fixed turnaround in days (0 = calculate from the book). When set,
+  // Design Your Book and the Quick Estimate show it instead of the weeks.
+  turnaroundDays?: number;
+  // Optional page allowance; used to recommend a plan that fits the book.
+  maxPages?: number;
 }
 
 export interface ImprintItem {
@@ -443,7 +448,7 @@ export interface HomeLayoutContent {
 export const HOME_SECTIONS: { key: string; label: string }[] = [
   { key: 'hero', label: 'Hero / Welcome' },
   { key: 'confidenceBar', label: 'Confidence Bar (proof points)' },
-  { key: 'milestones', label: 'Publishing Milestones (step-by-step timeline)' },
+  { key: 'milestones', label: 'Publishing Milestones (how it works stepper)' },
   { key: 'portfolio', label: 'Portfolio (book covers)' },
   { key: 'paths', label: 'Author Paths (what kind of author are you?)' },
   { key: 'process', label: 'Publishing Journey (process & video)' },
@@ -526,25 +531,26 @@ export interface PlannerContent {
   timelineOptions: PlannerOption[];
 }
 
-// ── Homepage "milestones" banner: step-by-step process + week graph ────
+// ── Homepage "milestones" banner: stats + numbered step-by-step stepper ─
 export interface MilestoneStep {
   title: string;
   desc: string;
   icon: string;
-  startWeek: number;
-  endWeek: number;
 }
 export interface MilestoneStat {
   value: string;
   label: string;
+  // Optional caveat shown in an (i) tooltip next to the value.
+  info?: string;
 }
 export interface MilestonesContent {
   eyebrow: string;
   heading: string;
+  // Optional caveat shown in an (i) tooltip next to the heading.
+  headingInfo: string;
   subheading: string;
   steps: MilestoneStep[];
   stats: MilestoneStat[];
-  footnote: string;
   ctaLabel: string;
   ctaUrl: string;
 }
@@ -585,25 +591,23 @@ export const defaultContent: SiteContent = {
   },
   milestones: {
     eyebrow: 'How it works',
-    heading: 'From manuscript to bookshelf in about 10 weeks',
-    subheading:
-      'A clear, step-by-step path with a relationship manager beside you. Here is what happens, and when, for a typical 60,000-word book.',
+    heading: 'From manuscript to bookshelf in 21 days',
+    headingInfo: 'Applicable in case of the Starter plan.',
+    subheading: 'A clear, step-by-step path with a relationship manager beside you at every stage.',
     steps: [
-      { title: 'Free manuscript assessment', desc: 'Send a sample chapter. We review it and recommend the right plan.', icon: 'FileText', startWeek: 0, endWeek: 1 },
-      { title: 'Editing', desc: 'Copyediting and proofreading, with your approval on every change.', icon: 'Edit3', startWeek: 1, endWeek: 5 },
-      { title: 'Cover & interior design', desc: 'Cover concepts and typesetting run alongside editing.', icon: 'Palette', startWeek: 3, endWeek: 7 },
-      { title: 'Proofs & approval', desc: 'You check the final pages and cover before anything is printed.', icon: 'CheckCircle', startWeek: 7, endWeek: 8 },
-      { title: 'ISBN, print & listing', desc: 'ISBN, barcode, printing and listing on Amazon, Flipkart and Kindle.', icon: 'BookOpen', startWeek: 8, endWeek: 10 },
-      { title: 'Launch & royalties', desc: 'Your book goes live. Track sales and royalties in your author hub.', icon: 'Rocket', startWeek: 10, endWeek: 11 },
+      { title: 'Free manuscript assessment', desc: 'Send a sample chapter. We review it and recommend the right plan.', icon: 'FileText' },
+      { title: 'Editing', desc: 'Copyediting and proofreading, with your approval on every change.', icon: 'Edit3' },
+      { title: 'Cover & interior design', desc: 'Cover concepts and typesetting, designed around your book.', icon: 'Palette' },
+      { title: 'Proofs & approval', desc: 'You check the final pages and cover before anything is printed.', icon: 'CheckCircle' },
+      { title: 'ISBN, print & listing', desc: 'ISBN, barcode, printing and listing on Amazon, Flipkart and Kindle.', icon: 'BookOpen' },
+      { title: 'Launch & royalties', desc: 'Your book goes live. Track sales and royalties in your author hub.', icon: 'Rocket' },
     ],
     stats: [
       { value: '30+', label: 'years of OakBridge publishing experience' },
-      { value: '~10 wks', label: 'typical time to publish' },
+      { value: '21 days', label: 'time to publish', info: 'Applicable in case of the Starter plan.' },
       { value: 'Up to 80%', label: 'print royalty' },
       { value: '100%', label: 'rights stay with you' },
     ],
-    footnote:
-      'Timelines grow with word count, images, illustration and finishing choices. Use Design Your Book to see the estimate for your book.',
     ctaLabel: 'Estimate my timeline',
     ctaUrl: '/customize',
   },
@@ -657,13 +661,9 @@ export const defaultContent: SiteContent = {
     languages: [
       'English', 'Hindi', 'Tamil', 'Telugu', 'Malayalam', 'Bengali', 'Marathi', 'Kannada', 'Gujarati',
     ],
-    statusHeading: 'What is the status of your manuscript?',
-    statuses: [
-      'I have a book idea',
-      'I am still writing',
-      'Finished writing, adding final touches',
-      'Finished writing, ready to publish',
-    ],
+    statusHeading: 'How ready is your script?',
+    // Script readiness — used by Get Started and the contact form.
+    statuses: ['My manuscript is complete', 'Fresh start — idea or still writing'],
     ctaLabel: 'Continue',
   },
   hero: {
@@ -766,13 +766,15 @@ export const defaultContent: SiteContent = {
         tagline: 'Your first step into print',
         popular: false,
         royaltyRate: 80,
+        turnaroundDays: 21,
+        maxPages: 150,
         features: [
           'Proofreading · up to 150 pages',
           '10 author copies on 60 GSM paper',
           'Sold on Amazon India + Kindle',
           '80% print royalty · 100% eBook royalty',
           'Marketing available as add-ons',
-          'Ready in about 2 weeks',
+          'Ready in 21 days',
         ],
       },
       {
@@ -781,6 +783,8 @@ export const defaultContent: SiteContent = {
         tagline: "Elevate your book's reach",
         popular: true,
         royaltyRate: 70,
+        maxPages: 200,
+        turnaroundDays: 0, // 0 = calculated from the book
         features: [
           'Copyediting · up to 200 pages',
           '25 author copies on 70 GSM paper',
@@ -796,6 +800,8 @@ export const defaultContent: SiteContent = {
         tagline: 'A signature publishing experience',
         popular: false,
         royaltyRate: 60,
+        maxPages: 250,
+        turnaroundDays: 0, // 0 = calculated from the book
         features: [
           'Copyediting + author review round · up to 250 pages',
           '50 author copies on 80 GSM paper',
@@ -811,6 +817,8 @@ export const defaultContent: SiteContent = {
         tagline: 'The complete author launch',
         popular: false,
         royaltyRate: 50,
+        maxPages: 350,
+        turnaroundDays: 0, // 0 = calculated from the book
         features: [
           '3 editorial rounds + line edit · up to 350 pages',
           '75 author copies on 80 GSM+ paper',
@@ -967,7 +975,7 @@ export const defaultContent: SiteContent = {
         group: 'Service & Support',
         rows: [
           { label: 'Dedicated relationship manager', values: ['✓', '✓', '✓', '✓'] },
-          { label: 'Estimated turnaround', values: ['2 weeks', '4 weeks', '6–8 weeks', '8–10 weeks'] },
+          { label: 'Estimated turnaround', values: ['21 days', '4 weeks', '6–8 weeks', '8–10 weeks'] },
           {
             label: 'Post-publishing support',
             values: ['Through your relationship manager (chargeable)', '1 month', '2 months', '6 months'],

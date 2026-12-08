@@ -3,7 +3,8 @@ import { Clock, Tag, ArrowRight, ArrowLeft, RotateCcw, CheckCircle, ListChecks }
 import { useContent } from '../content/ContentProvider';
 import type { PlannerOption } from '../content/defaults';
 import { resolveServiceIcon } from '../lib/serviceIcons';
-import { estimateTimeline, weeksRange } from '../lib/timeline';
+import { estimateTimeline, weeksRange, planTimeline } from '../lib/timeline';
+import InfoTip from './InfoTip';
 import { useAuth } from '../lib/auth';
 import { go } from '../lib/basePath';
 import { track } from '../lib/track';
@@ -120,8 +121,10 @@ export default function Planner() {
       layout: help.includes('illustration') ? 'illustrated' : 'single',
       ebookOnly: false,
     });
-    const tl = `${weeksRange(schedule)} production`;
-    return { plan, planIsQuote, base, printing, low, high, tl, schedule, wantsPrint, pages };
+    // Plans with a fixed turnaround (e.g. Starter = 21 days) override it.
+    const planTl = planTimeline(plan, schedule);
+    const tl = planTl.fixed ? `${planTl.label} turnaround` : `${planTl.label} production`;
+    return { plan, planIsQuote, base, printing, low, high, tl, planTl, schedule, wantsPrint, pages };
   }, [help, have, copies, words, isColour, isMixed, binding, hasHardback, pricing.plans]);
 
   const next = () => setStep((s) => Math.min(LAST_STEP, s + 1));
@@ -295,7 +298,8 @@ export default function Planner() {
                     })}
                   </div>
                   <p className="text-xs text-gray-500 mt-4 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5" /> Estimated production time for your book: <strong>{weeksRange(estimate.schedule)}</strong>
+                    <Clock className="w-3.5 h-3.5" /> Estimated production time for your book: <strong>{estimate.planTl.label}</strong>
+                    {estimate.planTl.fixed && <InfoTip text={estimate.planTl.note} tone="light" />}
                   </p>
                 </>
               )}
@@ -348,6 +352,7 @@ export default function Planner() {
               )}
               <p className="text-white/90 flex items-center justify-center gap-2">
                 <Clock className="w-4 h-4" /> {estimate.tl}
+                {estimate.planTl.fixed && <InfoTip text={estimate.planTl.note} />}
               </p>
             </div>
 
@@ -393,8 +398,14 @@ export default function Planner() {
               )}
               <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50/50 p-4">
                 <p className="text-sm font-semibold text-gray-800 mb-2 flex items-center gap-1.5">
-                  <Clock className="w-4 h-4 text-amber-700" /> Production schedule: {weeksRange(estimate.schedule)}
+                  <Clock className="w-4 h-4 text-amber-700" /> Production schedule: {estimate.planTl.label}
+                  {estimate.planTl.fixed && <InfoTip text={estimate.planTl.note} tone="light" />}
                 </p>
+                {estimate.planTl.fixed ? (
+                  <p className="text-xs text-gray-600">
+                    {estimate.plan?.name} plan turnaround. On other plans, about {weeksRange(estimate.schedule)} for this book.
+                  </p>
+                ) : (
                 <ul className="text-xs text-gray-600 space-y-1">
                   {estimate.schedule.stages.map((st) => (
                     <li key={st.label} className="flex justify-between gap-3">
@@ -403,6 +414,7 @@ export default function Planner() {
                     </li>
                   ))}
                 </ul>
+                )}
                 {timeline && <p className="text-xs text-gray-500 mt-2">Your preference: {labelOf(TIMELINES, timeline)}</p>}
               </div>
               <p className="text-xs text-gray-400 mt-3">
@@ -443,7 +455,7 @@ export default function Planner() {
           `Help needed: ${help.map((k) => labelOf(HELP, k)).join(', ') || '—'}`,
           `Book: ${words.toLocaleString()} words (≈ ${estimate.pages} pages), ${labelOf(COLOURS, colour)}, ${labelOf(BINDINGS, binding)}`,
           `Copies: ${copies >= 5000 ? '5000+' : copies}`,
-          `Timeline preference: ${labelOf(TIMELINES, timeline) || '—'} · production ${weeksRange(estimate.schedule)}`,
+          `Timeline preference: ${labelOf(TIMELINES, timeline) || '—'} · ${estimate.tl}`,
           estimate.plan ? `Recommended plan: ${estimate.plan.name} (${estimate.plan.price})` : '',
           estimate.planIsQuote
             ? `Indicative: Custom quote${estimate.printing > 0 ? ` + printing ≈ ${inr(estimate.printing)}` : ''}`

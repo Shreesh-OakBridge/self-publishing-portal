@@ -7,27 +7,26 @@ import { saveContent } from '../lib/contentAdmin';
 import ScrudList, { type ScrudField } from './ScrudList';
 
 // Admin → Homepage Milestones: every word, stat and step on the "How it
-// works" banner (headings, stats, the step-by-step timeline and its CTA).
+// works" banner (headings, info tooltips, stats, the stepper and its CTA).
 const clone = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
 
 const statFields: ScrudField<MilestoneStat>[] = [
   { key: 'value', label: 'Big number / value', type: 'text', required: true, placeholder: 'e.g. 30+' },
   { key: 'label', label: 'Caption', type: 'text', required: true, placeholder: 'e.g. years of publishing experience' },
+  { key: 'info', label: 'Info tooltip (optional)', type: 'text', list: true, help: 'Shows an (i) next to the value, e.g. “Applicable in case of the Starter plan.”' },
 ];
 
 const stepFields: ScrudField<MilestoneStep>[] = [
   { key: 'title', label: 'Step title', type: 'text', required: true },
-  { key: 'startWeek', label: 'Starts in week', type: 'number', help: '0 = at the start.' },
-  { key: 'endWeek', label: 'Ends in week', type: 'number', help: 'Sets the bar length on the timeline graph.' },
-  { key: 'icon', label: 'Icon', type: 'icon' },
+  { key: 'icon', label: 'Icon (shown on the final step)', type: 'icon' },
   { key: 'desc', label: 'Description', type: 'textarea' },
 ];
 
 const TEXTS: { key: keyof MilestonesContent; label: string; long?: boolean }[] = [
   { key: 'eyebrow', label: 'Small label above the heading' },
   { key: 'heading', label: 'Heading' },
+  { key: 'headingInfo', label: 'Heading info tooltip (optional)' },
   { key: 'subheading', label: 'Subheading', long: true },
-  { key: 'footnote', label: 'Footnote under the timeline', long: true },
   { key: 'ctaLabel', label: 'Button text' },
   { key: 'ctaUrl', label: 'Button link (e.g. /customize)' },
 ];
@@ -44,11 +43,6 @@ export default function MilestonesManagement() {
   };
 
   const save = async () => {
-    const bad = m.steps.find((s) => s.endWeek < s.startWeek);
-    if (bad) {
-      setStatus({ type: 'err', msg: `“${bad.title}” ends before it starts — check its weeks.` });
-      return;
-    }
     setSaving(true);
     const error = await saveContent('milestones', m);
     setSaving(false);
@@ -100,20 +94,16 @@ export default function MilestonesManagement() {
         description="Works best with 2–4 stats."
         items={m.stats}
         fields={statFields}
-        blank={() => ({ value: '', label: '' })}
+        blank={() => ({ value: '', label: '', info: '' })}
         onChange={(stats) => upd({ stats })}
       />
 
       <ScrudList
-        title="Steps (timeline graph)"
-        description="Each step’s weeks set where its bar sits on the graph."
+        title="Steps (numbered stepper)"
+        description="Shown left to right in this order; 4–6 steps read best."
         items={m.steps}
         fields={stepFields}
-        blank={() => {
-          const last = m.steps[m.steps.length - 1];
-          const start = last ? last.endWeek : 0;
-          return { title: '', desc: '', icon: '', startWeek: start, endWeek: start + 1 };
-        }}
+        blank={() => ({ title: '', desc: '', icon: '' })}
         onChange={(steps) => upd({ steps })}
       />
 

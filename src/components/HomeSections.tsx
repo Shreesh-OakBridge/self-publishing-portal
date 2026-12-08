@@ -4,6 +4,7 @@ import { useContent } from '../content/ContentProvider';
 import { resolveServiceIcon } from '../lib/serviceIcons';
 import { go, withBase } from '../lib/basePath';
 import { printRoyaltyPerCopy, netSalesPerCopy, PLAN_ROYALTY_FALLBACK } from '../lib/royalty';
+import InfoTip from './InfoTip';
 
 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
@@ -209,16 +210,13 @@ export function EditorialSample() {
   );
 }
 
-// Banner with a step-by-step process and a week-by-week timeline graph.
-// Everything is editable in Admin → Site Content → Homepage Milestones.
+// "How it works" banner: stats + a horizontal numbered stepper (vertical on
+// small screens). Everything is editable in Admin → Homepage Milestones.
 export function HomeMilestones() {
   const { milestones: m } = useContent();
-  if (!m.steps.length) return null;
-  const maxWeek = Math.max(1, ...m.steps.map((s) => s.endWeek));
-  const pct = (w: number) => `${Math.min(100, Math.max(0, (w / maxWeek) * 100))}%`;
-  const ticks = Array.from({ length: maxWeek + 1 }, (_, i) => i).filter((w) => maxWeek <= 12 || w % 2 === 0);
-  const weeksLabel = (s: { startWeek: number; endWeek: number }) =>
-    s.endWeek - s.startWeek <= 1 ? `Week ${s.startWeek || 1}` : `Weeks ${s.startWeek || 1}–${s.endWeek}`;
+  const steps = m.steps;
+  if (!steps.length) return null;
+  const n = steps.length;
 
   return (
     <section id="milestones" className="py-20 px-4 bg-gradient-to-br from-stone-900 via-amber-950 to-stone-900 text-white">
@@ -227,86 +225,84 @@ export function HomeMilestones() {
           {m.eyebrow && (
             <p className="text-amber-300 text-xs font-semibold uppercase tracking-[0.2em] mb-3">{m.eyebrow}</p>
           )}
-          <h2 className="text-3xl sm:text-5xl font-bold mb-4">{m.heading}</h2>
-          <p className="text-lg text-white/75 max-w-3xl mx-auto">{m.subheading}</p>
+          <h2 className="text-3xl sm:text-5xl font-bold mb-4">
+            {m.heading}
+            {m.headingInfo && <InfoTip text={m.headingInfo} className="ml-2 -mt-1 sm:-mt-3" />}
+          </h2>
+          {m.subheading && <p className="text-lg text-white/75 max-w-3xl mx-auto">{m.subheading}</p>}
         </div>
 
         {m.stats.length > 0 && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-12">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-14">
             {m.stats.map((st, i) => (
               <div key={i} className="rounded-2xl bg-white/5 border border-white/10 px-4 py-5 text-center">
-                <p className="text-2xl sm:text-3xl font-bold text-amber-300">{st.value}</p>
+                <p className="text-2xl sm:text-3xl font-bold text-amber-300 inline-flex items-center gap-1.5">
+                  {st.value}
+                  {st.info && <InfoTip text={st.info} />}
+                </p>
                 <p className="text-xs sm:text-sm text-white/70 mt-1">{st.label}</p>
               </div>
             ))}
           </div>
         )}
 
-        {/* Desktop: Gantt-style week graph */}
-        <div className="hidden md:block rounded-3xl bg-white/5 border border-white/10 p-6">
-          <div className="grid grid-cols-[260px_1fr] gap-4 mb-2">
-            <span />
-            <div className="relative h-5 text-[11px] text-white/50">
-              {ticks.map((w) => (
-                <span key={w} className="absolute -translate-x-1/2" style={{ left: pct(w) }}>
-                  {w === 0 ? 'Start' : `W${w}`}
-                </span>
-              ))}
-            </div>
-          </div>
-          <ol className="space-y-3">
-            {m.steps.map((s, i) => {
-              const Icon = resolveServiceIcon(s.icon, i);
-              return (
-                <li key={i} className="grid grid-cols-[260px_1fr] gap-4 items-center">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <span className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center flex-shrink-0">
-                      <Icon className="w-4 h-4" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold">
-                        {i + 1}. {s.title}
-                      </span>
-                      <span className="block text-xs text-white/60 leading-snug">{s.desc}</span>
-                    </span>
-                  </div>
-                  <div className="relative h-8 rounded-lg bg-white/5">
-                    {ticks.map((w) => (
-                      <span key={w} className="absolute top-0 bottom-0 w-px bg-white/10" style={{ left: pct(w) }} />
-                    ))}
-                    <span
-                      className="absolute top-1 bottom-1 rounded-md bg-gradient-to-r from-amber-400 to-amber-600 shadow flex items-center px-2 text-[11px] font-semibold text-stone-900 whitespace-nowrap overflow-hidden"
-                      style={{ left: pct(s.startWeek), width: `calc(${pct(Math.max(s.endWeek - s.startWeek, 0.5))})` }}
-                    >
-                      {weeksLabel(s)}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-
-        {/* Mobile: vertical steps */}
-        <ol className="md:hidden relative border-l-2 border-amber-500/40 ml-4 space-y-6">
-          {m.steps.map((s, i) => {
+        {/* Desktop: horizontal numbered stepper */}
+        <ol
+          className="hidden lg:grid relative gap-4"
+          style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
+          aria-label="Publishing steps"
+        >
+          <span
+            aria-hidden="true"
+            className="absolute top-6 h-0.5 bg-amber-500/40"
+            style={{ left: `${50 / n}%`, right: `${50 / n}%` }}
+          />
+          {steps.map((s, i) => {
+            const last = i === n - 1;
             const Icon = resolveServiceIcon(s.icon, i);
             return (
-              <li key={i} className="pl-6 relative">
-                <span className="absolute -left-[17px] top-0 w-8 h-8 rounded-full bg-amber-500 text-stone-900 flex items-center justify-center">
-                  <Icon className="w-4 h-4" />
+              <li key={i} className="relative text-center px-1">
+                <span
+                  className={`relative z-10 mx-auto mb-4 w-12 h-12 rounded-full flex items-center justify-center text-lg font-bold ring-4 ring-stone-900 ${
+                    last ? 'bg-amber-300 text-stone-900' : 'bg-amber-500 text-stone-900'
+                  }`}
+                >
+                  {last ? <Icon className="w-5 h-5" aria-hidden="true" /> : i + 1}
+                  {last && <span className="sr-only">Step {i + 1}</span>}
                 </span>
-                <p className="text-xs font-semibold text-amber-300">{weeksLabel(s)}</p>
-                <p className="font-semibold">{s.title}</p>
-                <p className="text-sm text-white/65">{s.desc}</p>
+                <p className="font-semibold leading-snug">{s.title}</p>
+                {s.desc && <p className="text-sm text-white/65 mt-1.5 leading-snug">{s.desc}</p>}
               </li>
             );
           })}
         </ol>
 
-        {m.footnote && <p className="text-center text-xs text-white/50 mt-6 max-w-2xl mx-auto">{m.footnote}</p>}
+        {/* Mobile / tablet: vertical numbered stepper */}
+        <ol className="lg:hidden relative max-w-xl mx-auto" aria-label="Publishing steps">
+          {steps.map((s, i) => {
+            const last = i === n - 1;
+            const Icon = resolveServiceIcon(s.icon, i);
+            return (
+              <li key={i} className="relative flex gap-4 pb-7 last:pb-0">
+                {!last && <span aria-hidden="true" className="absolute left-5 top-10 bottom-0 w-0.5 bg-amber-500/40" />}
+                <span
+                  className={`relative z-10 w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center font-bold ${
+                    last ? 'bg-amber-300 text-stone-900' : 'bg-amber-500 text-stone-900'
+                  }`}
+                >
+                  {last ? <Icon className="w-4 h-4" aria-hidden="true" /> : i + 1}
+                </span>
+                <div className="pt-1.5">
+                  <p className="font-semibold">{s.title}</p>
+                  {s.desc && <p className="text-sm text-white/65 mt-0.5">{s.desc}</p>}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+
         {m.ctaLabel && m.ctaUrl && (
-          <div className="text-center mt-8">
+          <div className="text-center mt-12">
             <button
               onClick={() => go(m.ctaUrl)}
               className="inline-flex items-center gap-2 bg-amber-500 text-stone-900 px-8 py-3.5 rounded-full font-semibold hover:bg-amber-400 transition-colors"
