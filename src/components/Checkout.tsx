@@ -48,8 +48,12 @@ interface RazorpayOptions {
   handler?: (resp: RazorpayResponse) => void;
   modal?: { ondismiss?: () => void };
 }
+interface RazorpayFailure {
+  error?: { code?: string; description?: string; reason?: string };
+}
 interface RazorpayInstance {
   open: () => void;
+  on: (event: 'payment.failed', cb: (resp: RazorpayFailure) => void) => void;
 }
 declare global {
   interface Window {
@@ -203,8 +207,19 @@ export default function Checkout() {
     setCouponMsg({ type: 'ok', text: row.message || 'Coupon applied.' });
   };
 
+  // Indian mobile: 10 digits starting 6–9 (a +91 / 0 prefix is allowed).
+  // Razorpay rejects a malformed prefilled contact, so only valid numbers go through.
+  const normalizedPhone = (() => {
+    const d = ship.phone.replace(/[^0-9]/g, '').replace(/^(91|0)(?=[6-9][0-9]{9}$)/, '');
+    return /^[6-9][0-9]{9}$/.test(d) ? d : '';
+  })();
+
   const placeOrder = () => {
     if (!user || conflict) return;
+    if (ship.phone.trim() && !normalizedPhone) {
+      setError('Please enter a valid 10-digit mobile number (or leave it blank).');
+      return;
+    }
     if (!ship.name.trim() || !ship.address.trim() || !ship.city.trim() || !ship.state.trim() || !ship.pincode.trim()) {
       setError('Please complete the required shipping fields (name, address, city, state, pincode).');
       return;
@@ -342,13 +357,15 @@ export default function Checkout() {
       return;
     }
     const rzp = new window.Razorpay({
-      key,
+      // Prefer the key id returned by the server, so the checkout always uses
+      // the same Razorpay account/mode (test or live) as the Supabase secret.
+      key: (data.key_id as string | undefined) || key,
       order_id: data.id,
       amount: data.amount,
       currency: data.currency || 'INR',
       name: 'Cursive',
       description: planName || 'Publishing order',
-      prefill: { name: ship.name, email: user?.email ?? '', contact: ship.phone },
+      prefill: { name: ship.name, email: user?.email ?? '', ...(normalizedPhone ? { contact: `+91${normalizedPhone}` } : {}) },
       theme: { color: '#b45309' },
       handler: async (resp: RazorpayResponse) => {
         const { data: v, error: ve } = await supabase.functions.invoke('verify-razorpay-payment', {
@@ -366,6 +383,14 @@ export default function Checkout() {
           setError('Payment was not completed — your order is saved as pending.');
         },
       },
+    });
+    // Surface Razorpay's own reason (e.g. a declined test card) instead of a
+    // generic message, and log it for debugging.
+    rzp.on('payment.failed', (resp) => {
+      console.error('Razorpay payment failed:', resp?.error);
+      setError(
+        `Payment failed${resp?.error?.description ? `: ${resp.error.description}` : ''}. Your order is saved as pending — you can try again.`,
+      );
     });
     rzp.open();
     setPlacing(false);
