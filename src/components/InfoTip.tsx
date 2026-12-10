@@ -43,7 +43,6 @@ export default function InfoTip({
           className={`absolute z-20 bottom-full left-1/2 -translate-x-1/2 mb-2 w-56 rounded-lg text-xs font-normal normal-case tracking-normal leading-snug px-3 py-2 shadow-lg text-left ${
             tone === 'dark' ? 'bg-white text-stone-800' : 'bg-stone-900 text-white'
           }`}
-          style={{ fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif' }}
         >
           {text}
           <span

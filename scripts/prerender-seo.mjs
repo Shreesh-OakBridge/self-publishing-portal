@@ -232,7 +232,7 @@ function bodyFor(route, post) {
       c.footer.email,
     )}${c.footer.phone ? `, phone ${esc(c.footer.phone)}` : ''}.</p></footer>`,
   );
-  return `<noscript><main style="max-width:860px;margin:0 auto;padding:28px;font-family:system-ui,Segoe UI,Arial,sans-serif;line-height:1.6;color:#1f2937">${h.join('\n')}</main></noscript>`;
+  return `<noscript><main style="max-width:860px;margin:0 auto;padding:28px;font-family:Calibri,Carlito,Segoe UI,Arial,sans-serif;line-height:1.6;color:#1f2937">${h.join('\n')}</main></noscript>`;
 }
 
 function headFor(route, post) {

@@ -184,12 +184,6 @@ export default function AdminDashboard() {
     leadSort,
   );
 
-  // Admin keeps plain sans-serif headings (see .admin-ui in index.css).
-  useEffect(() => {
-    document.body.classList.add('admin-ui');
-    return () => document.body.classList.remove('admin-ui');
-  }, []);
-
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);

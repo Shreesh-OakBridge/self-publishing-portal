@@ -113,7 +113,7 @@ Deno.serve(async (req: Request) => {
     // 1) Customer confirmation
     if (quote.email) {
       const html = `
-        <div style="font-family:system-ui,sans-serif;max-width:560px">
+        <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
           <h2 style="color:#b45309">We’ve received your quote request</h2>
           <p style="color:#333">Hi ${esc(quote.name || 'there')}, thanks for your interest. Our team will review
           your configuration and get back to you with a tailored quote shortly. Here’s what you sent:</p>
@@ -134,7 +134,7 @@ Deno.serve(async (req: Request) => {
 
     // 2) Admin notification
     const adminHtml = `
-      <div style="font-family:system-ui,sans-serif;max-width:560px">
+      <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
         <h2 style="color:#b45309">New quote request</h2>
         ${table}
         <p style="color:#888;font-size:12px;margin-top:16px">Customer: ${esc(quote.email)}</p>

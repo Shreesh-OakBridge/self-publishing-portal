@@ -96,7 +96,7 @@ Deno.serve(async (req: Request) => {
     // 1) Confirmation to the author.
     if (authorEmail) {
       const html = `
-        <div style="font-family:system-ui,sans-serif;max-width:560px">
+        <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
           <h2 style="color:#b45309">We've received your manuscript</h2>
           <p style="color:#333">Hi${authorName ? ' ' + esc(authorName.split(' ')[0]) : ''}, thank you for submitting
              <strong>${esc(title)}</strong> to Cursive. Our editorial team will review it and get back to you soon.</p>
@@ -118,7 +118,7 @@ Deno.serve(async (req: Request) => {
 
     // 2) Heads-up to the team.
     const teamHtml = `
-      <div style="font-family:system-ui,sans-serif;max-width:560px">
+      <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
         <h2 style="color:#b45309">New manuscript submitted</h2>
         <table style="border-collapse:collapse;width:100%">
           <tr><td style="padding:6px 12px;font-weight:600;color:#555">Title</td><td style="padding:6px 12px;color:#111">${esc(title)}</td></tr>

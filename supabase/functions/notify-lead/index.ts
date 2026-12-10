@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
       .join('');
 
     const html = `
-      <div style="font-family:system-ui,sans-serif;max-width:560px">
+      <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
         <h2 style="color:#b45309">New publishing lead</h2>
         <table style="border-collapse:collapse;width:100%">${rows}</table>
         <p style="color:#888;font-size:12px;margin-top:16px">Submitted via oakbridge.in</p>

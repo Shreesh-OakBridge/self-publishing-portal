@@ -33,7 +33,7 @@ async function sendEmail(opts: { apiKey: string; from: string; to: string; subje
 }
 
 const wrap = (title: string, bodyHtml: string, ctaUrl: string, ctaLabel: string) => `
-  <div style="font-family:system-ui,sans-serif;max-width:560px">
+  <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
     <h2 style="color:#b45309">${esc(title)}</h2>
     ${bodyHtml}
     <p style="margin-top:20px">

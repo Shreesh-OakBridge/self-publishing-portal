@@ -141,7 +141,7 @@ async function sendCustomerInvoice(order: Order, apiKey: string, from: string, r
     console.error('invoice PDF generation failed:', e);
   }
   const html = `
-    <div style="font-family:system-ui,sans-serif;max-width:560px">
+    <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
       <h2 style="color:#b45309">${resend ? 'Your Cursive invoice' : 'Thank you for your order'}</h2>
       <p style="color:#333">Hi ${esc(order.ship_name || 'there')}, ${
         resend ? 'here is a copy of your tax invoice.' : 'we’ve received your order and payment. Our team will be in touch shortly.'
@@ -260,7 +260,7 @@ Deno.serve(async (req: Request) => {
       replyTo: order.email,
       subject: `New order: ${order.plan || 'Custom book'} — ${inr(order.amount)}`,
       html: `
-        <div style="font-family:system-ui,sans-serif;max-width:560px">
+        <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
           <h2 style="color:#b45309">New order received</h2>
           ${summaryTable(order)}
           <p style="color:#888;font-size:12px;margin-top:16px">Customer: ${esc(order.email)}</p>
