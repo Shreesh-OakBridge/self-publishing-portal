@@ -215,14 +215,18 @@ Deno.serve(async (req: Request) => {
       return json({ error: 'RESEND_API_KEY not configured' }, 500);
     }
 
-    const { type, record } = payload as WebhookPayload;
-    const order = record ?? (payload as Order);
+    const { record } = payload as WebhookPayload;
+    const incoming = record ?? (payload as Order);
+    if (!incoming?.id) return json({ ok: true, skipped: 'no order id' });
 
-    // Only email once the order is actually paid. verify-razorpay-payment and
-    // razorpay-webhook call this with type 'PAYMENT' after payment succeeds; the
-    // plain DB INSERT webhook (pending order) no-ops here.
-    const paid = type === 'PAYMENT' || order.payment_status === 'paid';
-    if (!paid) return json({ ok: true, skipped: 'order not paid yet' });
+    // Never trust the payload: re-read the order and only email when the
+    // database says it is paid (or confirmed by the team).
+    const { data: fresh } = await admin().from('orders').select('*').eq('id', incoming.id).maybeSingle();
+    const order = (fresh ?? null) as Order | null;
+    const paid =
+      !!order &&
+      (order.payment_status === 'paid' || ['confirmed', 'in_production', 'shipped', 'completed'].includes(order.status ?? ''));
+    if (!order || !paid) return json({ ok: true, skipped: 'order not paid yet' });
 
     // Idempotency: claim the order so the paid email sends only once even if the
     // client verify and the webhook both trigger.
