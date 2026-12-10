@@ -23,7 +23,7 @@ export default function FaqPage() {
                   onClick={() => setOpen(isOpen ? null : i)}
                   className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-gray-50"
                 >
-                  <span className="font-semibold text-gray-900">{item.question}</span>
+                  <span className="font-semibold text-gray-900 text-[18px] leading-snug">{item.question}</span>
                   <ChevronDown
                     className={`w-5 h-5 text-amber-600 flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
                   />

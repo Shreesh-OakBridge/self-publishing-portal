@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, ArrowRight } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
+import { planIcon, planColor } from '../lib/planStyle';
 
 // Plans-page sections, all driven by Admin → Site Content → Pricing Plans.
 
@@ -116,12 +117,85 @@ export function PlanFaq() {
         {pricing.faqs.map((f, i) => (
           <details key={i} className="group bg-white rounded-2xl border border-gray-200 p-5">
             <summary className="flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-              <span className="font-semibold text-gray-900">{f.question}</span>
+              <span className="font-semibold text-gray-900 text-[18px] leading-snug">{f.question}</span>
               <ChevronDown className="w-5 h-5 text-amber-700 flex-shrink-0 group-open:rotate-180 transition-transform" />
             </summary>
             <p className="text-gray-600 mt-3 leading-relaxed">{f.answer}</p>
           </details>
         ))}
+      </div>
+    </section>
+  );
+}
+
+// "About our imprints" — one card per imprint, tied to its plan: same tier
+// colour/icon as the plan card, the plan's price, and a jump to that plan.
+// Signed-in authors see their own imprint marked.
+export function PlanImprints({ onViewPlan, currentPlan }: { onViewPlan?: (plan: string) => void; currentPlan?: string | null }) {
+  const { pricing } = useContent();
+  const cards = pricing.imprints
+    .filter((im) => im.enabled !== false)
+    .map((im) => {
+      // Older content: "Cursive Classics (Starter Plan)" → name + plan.
+      const m = im.name.match(/^(.*?)\s*\(([^)]+?)\s*plan\)\s*$/i);
+      const title = m ? m[1] : im.name;
+      const planName = im.plan || (m ? m[2] : '');
+      const idx = pricing.plans.findIndex((p) => p.name.toLowerCase() === planName.toLowerCase());
+      return { title, planName, desc: im.desc, idx, plan: idx >= 0 ? pricing.plans[idx] : null };
+    });
+  if (!cards.length) return null;
+
+  return (
+    <section id="imprints" className="scroll-mt-28 mt-16">
+      <h3 className="text-2xl md:text-3xl font-bold text-gray-900 text-center mb-2">{pricing.imprintsHeading}</h3>
+      <p className="text-center text-sm text-gray-500 mb-8 max-w-2xl mx-auto">
+        Every plan publishes under its own Cursive imprint — the name printed on your book’s spine and copyright page.
+      </p>
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {cards.map((c, i) => {
+          const tier = c.idx >= 0 ? c.idx : i;
+          const Icon = planIcon(tier);
+          const mine = !!currentPlan && c.plan?.name === currentPlan;
+          return (
+            <article
+              key={`${c.title}-${i}`}
+              className={`relative flex flex-col bg-white rounded-2xl shadow-lg overflow-hidden ${mine ? 'ring-4 ring-stone-700' : 'ring-1 ring-gray-100'}`}
+            >
+              <div className={`h-1.5 bg-gradient-to-r ${planColor(tier)}`} />
+              <div className="p-6 flex flex-col flex-1">
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <span className={`w-11 h-11 rounded-xl bg-gradient-to-br ${planColor(tier)} flex items-center justify-center`}>
+                    <Icon className="w-5 h-5 text-white" />
+                  </span>
+                  {mine ? (
+                    <span className="text-[11px] font-bold bg-stone-800 text-white px-2 py-0.5 rounded-full">YOUR IMPRINT</span>
+                  ) : (
+                    c.planName && (
+                      <span className="text-[11px] font-bold uppercase tracking-wide bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full">
+                        {c.planName} plan
+                      </span>
+                    )
+                  )}
+                </div>
+                <h4 className="text-xl font-bold text-gray-900 leading-tight">{c.title}</h4>
+                {c.plan && (
+                  <p className="text-sm font-semibold text-amber-700 mt-1">
+                    {isQuote(c.plan.price) ? c.plan.price : `${c.plan.price} + GST`}
+                  </p>
+                )}
+                <p className="text-sm text-gray-600 leading-relaxed mt-3 flex-1">{c.desc}</p>
+                {c.plan && onViewPlan && (
+                  <button
+                    onClick={() => onViewPlan(c.plan!.name)}
+                    className="mt-5 self-start inline-flex items-center gap-1 text-sm font-semibold text-amber-700 hover:text-amber-900"
+                  >
+                    View {c.plan.name} plan <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
     </section>
   );

@@ -139,7 +139,7 @@ export default function JourneyPage({ slug }: { slug: string }) {
               {j.faqs.map((f, i) => (
                 <details key={i} className="group bg-white rounded-2xl border p-5">
                   <summary className="flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                    <span className="font-semibold text-gray-900">{f.question}</span>
+                    <span className="font-semibold text-gray-900 text-[18px] leading-snug">{f.question}</span>
                     <ChevronDown className="w-5 h-5 text-amber-700 flex-shrink-0 group-open:rotate-180 transition-transform" />
                   </summary>
                   <p className="text-gray-600 mt-3 leading-relaxed">{f.answer}</p>

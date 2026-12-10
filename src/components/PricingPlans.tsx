@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Check, Crown, Zap, Rocket, Sparkles, ChevronDown, ChevronUp, X, Table2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, X, Table2 } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
 import type { PricingPlan } from '../content/defaults';
 import { useAuth } from '../lib/auth';
@@ -7,18 +7,10 @@ import { go } from '../lib/basePath';
 import { track } from '../lib/track';
 import AuthModal from './AuthModal';
 import TalkToUsModal from './TalkToUsModal';
-import { PlanComparison, PlanAddOns, PlanFaq } from './PlanSections';
+import { PlanComparison, PlanAddOns, PlanFaq, PlanImprints } from './PlanSections';
+import { planIcon, planColor } from '../lib/planStyle';
 import { UpgradeRequestModal } from './UpgradeNudge';
 import { useCurrentPlan } from '../lib/useCurrentPlan';
-
-const planIcons = [Zap, Rocket, Crown, Sparkles];
-// One brand palette — gold through to ink brown.
-const planColors = [
-  'from-amber-400 to-amber-600',
-  'from-amber-500 to-amber-700',
-  'from-amber-600 to-amber-800',
-  'from-stone-600 to-stone-800',
-];
 
 // Number of features shown before the list collapses (cards carry the 6
 // headline deliverables; the full detail lives in the comparison table).
@@ -55,8 +47,8 @@ function PlanCard({
   onUpgrade?: () => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const Icon = planIcons[planIndex % planIcons.length];
-  const color = planColors[planIndex % planColors.length];
+  const Icon = planIcon(planIndex);
+  const color = planColor(planIndex);
   const canCollapse = plan.features.length > COLLAPSED_COUNT;
   const quote = isQuotePlan(plan.price);
   // Selected card shows everything; others stay compact.
@@ -291,8 +283,8 @@ export default function PricingPlans() {
         {/* Mobile: compact 2×2 grid; tap a tile for full details */}
         <div className="grid grid-cols-2 gap-4 md:hidden">
           {pricing.plans.map((plan, i) => {
-            const Icon = planIcons[i % planIcons.length];
-            const color = planColors[i % planColors.length];
+            const Icon = planIcon(i);
+            const color = planColor(i);
             return (
               <button
                 key={plan.name}
@@ -332,32 +324,15 @@ export default function PricingPlans() {
         <PlanAddOns />
         <PlanFaq />
 
-        <div className="mt-16 bg-white rounded-2xl shadow-lg p-6 sm:p-8 max-w-4xl mx-auto">
-          <h3 className="text-2xl font-bold text-gray-900 mb-4">{pricing.imprintsHeading}</h3>
+        <PlanImprints
+          currentPlan={planInfo.plan?.name ?? null}
+          onViewPlan={(name) => {
+            // Desktop: select (the card scrolls itself into view); mobile: open details.
+            if (window.matchMedia('(min-width: 768px)').matches) setSelectedPlan(name);
+            else setDetailPlan(pricing.plans.find((p) => p.name === name) ?? null);
+          }}
+        />
 
-          {/* Desktop: full descriptions */}
-          <div className="hidden md:block space-y-4 text-gray-700">
-            {pricing.imprints.map((im) => (
-              <div key={im.name}>
-                <h4 className="font-bold text-lg text-amber-600 mb-2">{im.name}</h4>
-                <p>{im.desc}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Mobile: tap-to-expand accordion */}
-          <div className="md:hidden divide-y">
-            {pricing.imprints.map((im) => (
-              <details key={im.name} className="group">
-                <summary className="flex items-center justify-between gap-3 py-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                  <span className="font-bold text-amber-600">{im.name}</span>
-                  <ChevronDown className="w-4 h-4 text-gray-400 flex-shrink-0 group-open:rotate-180 transition-transform" />
-                </summary>
-                <p className="pb-3 text-gray-700 text-sm">{im.desc}</p>
-              </details>
-            ))}
-          </div>
-        </div>
         <p className="text-center text-sm text-gray-500 mt-10">
           Want to choose paper, cover and size, and see your timeline?{' '}
           <button onClick={() => go('/customize')} className="font-semibold text-amber-700 hover:text-amber-900 underline underline-offset-2">
@@ -379,7 +354,7 @@ export default function PricingPlans() {
           >
             <div
               className={`relative px-6 pt-6 pb-5 text-white bg-gradient-to-r ${
-                planColors[pricing.plans.indexOf(detailPlan) % planColors.length]
+                planColor(pricing.plans.indexOf(detailPlan))
               }`}
             >
               <button

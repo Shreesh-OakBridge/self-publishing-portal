@@ -67,8 +67,14 @@ export interface PricingPlan {
 }
 
 export interface ImprintItem {
+  // Imprint name, e.g. "Cursive Classics". (Older content wrote the plan in
+  // brackets — "Cursive Classics (Starter Plan)" — which is still understood.)
   name: string;
+  // Plan this imprint comes with (must match a plan name), e.g. "Starter".
+  plan?: string;
   desc: string;
+  // Optional; false hides the card.
+  enabled?: boolean;
 }
 
 // "Compare all features" table: one row per inclusion, one value per plan
@@ -1111,19 +1117,27 @@ export const defaultContent: SiteContent = {
     imprintsHeading: 'About Our Imprints',
     imprints: [
       {
-        name: 'Cursive Classics (Starter Plan)',
+        name: 'Cursive Classics',
+        plan: 'Starter',
+        enabled: true,
         desc: 'Our foundational imprint for emerging authors. Perfect for traditional fiction, memoirs, and first-time publications that will be printed with our classic, timeless aesthetic.',
       },
       {
-        name: 'Cursive Imprint Series (Elevate Plan)',
+        name: 'Cursive Imprint Series',
+        plan: 'Elevate',
+        enabled: true,
         desc: 'For authors building their brand and creating professional, market-competitive titles across all genres. This imprint signifies quality and editorial excellence.',
       },
       {
-        name: 'Cursive Prestige (Professional Plan)',
+        name: 'Cursive Prestige',
+        plan: 'Professional',
+        enabled: true,
         desc: 'Reserved for authors published at the highest standards. Your imprint will feature on premium-quality books with exclusive design elements and premium distribution.',
       },
       {
-        name: 'Cursive Signature (Custom Plan)',
+        name: 'Cursive Signature',
+        plan: 'Custom',
+        enabled: true,
         desc: "Our most exclusive imprint featuring the author's biography and signature edition mark, for authors receiving our fully bespoke publishing service.",
       },
     ],
