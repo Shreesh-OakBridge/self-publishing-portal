@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Palette, Book, Layout, Ruler, Droplet, Layers, Sparkles, HelpCircle, Clock, Send, Loader2, CheckCircle, X, Lightbulb,
 } from 'lucide-react';
@@ -10,6 +10,7 @@ import CustomizeQuestionnaire from './CustomizeQuestionnaire';
 import { normalizeQuestions, questionnairePriceImpact, describeAnswers } from '../lib/customizerQuestions';
 import { estimateTimeline, weeksRange, planTimeline, type ImageLevel } from '../lib/timeline';
 import InfoTip from './InfoTip';
+import { useCurrentPlan } from '../lib/useCurrentPlan';
 import { track } from '../lib/track';
 
 interface CustomizationData {
@@ -250,7 +251,21 @@ export default function BookCustomizer() {
   );
 
   const suggestions = getSuggestions(customization, ans);
-  const planRec = recommendPlan(pricing.plans, customization, ans);
+  // A signed-in author who already bought a plan: never recommend a lower
+  // plan — recommend their own plan, or the upgrade this book needs.
+  const myPlan = useCurrentPlan().plan;
+  const rawRec = recommendPlan(pricing.plans, customization, ans);
+  const planRec = (() => {
+    if (!myPlan || !rawRec) return rawRec;
+    const mine = pricing.plans.findIndex((p) => p.name === myPlan.name);
+    const rec = pricing.plans.findIndex((p) => p.name === rawRec.plan.name);
+    if (rec <= mine) return { plan: myPlan, reason: 'Your current plan covers this book.' };
+    return { plan: rawRec.plan, reason: `Upgrade from ${myPlan.name}: ${rawRec.reason}` };
+  })();
+  // Pre-select the author's own plan once it's known.
+  useEffect(() => {
+    if (myPlan) setSelectedPlanName((cur) => cur || myPlan.name);
+  }, [myPlan]);
   // Timeline follows the chosen plan, else the recommended one (a plan with a
   // fixed turnaround, e.g. Starter = 21 days, overrides the calculation).
   const effectivePlan = pricing.plans.find((p) => p.name === selectedPlanName) ?? planRec?.plan ?? null;
@@ -307,6 +322,13 @@ export default function BookCustomizer() {
         book_size: customization.bookSize,
         estimated_price: internalAddOnCost(),
         questionnaire_answers: answers,
+        contact_name: name.trim(),
+        contact_email: email.trim(),
+        contact_phone: phone.trim() || null,
+        preferred_plan: selectedPlanName || null,
+        recommended_plan: planRec?.plan.name ?? null,
+        timeline_estimate: tl.label,
+        status: 'new',
       },
     ]);
     if (cErr) console.error('Could not save customization:', cErr);
@@ -420,7 +442,8 @@ export default function BookCustomizer() {
                 <div className="grid grid-cols-2 gap-2">
                   {pricing.plans.map((pl) => {
                     const sel = selectedPlanName === pl.name;
-                    const rec = planRec?.plan.name === pl.name;
+                    const rec = planRec?.plan.name === pl.name && myPlan?.name !== pl.name;
+                    const mine = myPlan?.name === pl.name;
                     return (
                       <button
                         key={pl.name}
@@ -430,10 +453,16 @@ export default function BookCustomizer() {
                           sel ? 'border-amber-500 bg-amber-50' : 'border-gray-200 bg-white hover:border-amber-300'
                         }`}
                       >
-                        {rec && (
-                          <span className="absolute -top-2 right-2 bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                            Recommended
+                        {mine ? (
+                          <span className="absolute -top-2 right-2 bg-stone-800 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                            Your plan
                           </span>
+                        ) : (
+                          rec && (
+                            <span className="absolute -top-2 right-2 bg-amber-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+                              {myPlan ? 'Upgrade' : 'Recommended'}
+                            </span>
+                          )
                         )}
                         <span className="block text-sm font-bold text-gray-900">{pl.name}</span>
                         <span className="block text-xs font-semibold text-amber-700">
