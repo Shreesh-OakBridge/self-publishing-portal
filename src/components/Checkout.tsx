@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { GST_STATES, stateCode } from '../lib/gstStates';
 import { ArrowLeft, ShoppingCart, CheckCircle, AlertCircle, Loader2, Lock, Tag, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
@@ -111,6 +112,10 @@ export default function Checkout() {
   const [author, setAuthor] = useState('');
   const [gstin, setGstin] = useState('');
   const [businessName, setBusinessName] = useState('');
+  // Consignee (ship-to) GSTIN, when the ship-to party is a different
+  // GST-registered entity from the buyer.
+  const [consigneeDifferent, setConsigneeDifferent] = useState(false);
+  const [consigneeGstin, setConsigneeGstin] = useState('');
 
   // Terms & Conditions + Publishing Agreement acceptance
   const [agreedTerms, setAgreedTerms] = useState(false);
@@ -170,6 +175,14 @@ export default function Checkout() {
   const GST_RATE = 0.18;
   const gst = Math.round(taxable * GST_RATE);
   const total = taxable + gst;
+  // Place of supply: buyer GSTIN state if given, else the address state.
+  // Same state as our office (Haryana, 06) → CGST 9% + SGST 9%; else IGST 18%.
+  const SELLER_STATE = '06';
+  const gstinState = /^\d{2}/.test(gstin.trim()) ? gstin.trim().slice(0, 2) : '';
+  const supplyState = gstinState || stateCode(ship.state);
+  const intraState = supplyState === SELLER_STATE;
+  const cgst = intraState ? Math.round((gst / 2) * 100) / 100 : 0;
+  const sgst = intraState ? Math.round((gst - cgst) * 100) / 100 : 0;
   const royaltyRate = planName
     ? plan?.royaltyRate ?? PLAN_ROYALTY_FALLBACK[planName] ?? null
     : null;
@@ -233,6 +246,11 @@ export default function Checkout() {
       setError('That GSTIN doesn’t look valid (it should be 15 characters). Leave it blank if you don’t have one.');
       return;
     }
+    const cg = consigneeGstin.trim().toUpperCase();
+    if (consigneeDifferent && cg && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/.test(cg)) {
+      setError('The consignee GSTIN doesn’t look valid (it should be 15 characters).');
+      return;
+    }
     track('add_shipping_info', { value: total, currency: 'INR' });
     // Must accept Terms & Conditions and the Publishing Agreement — surface the modal otherwise.
     if (!agreedTerms || !agreedAgreement) {
@@ -254,10 +272,19 @@ export default function Checkout() {
       : sameAsShip
       ? ship.name
       : bill.name;
+    // Consignee GSTIN: the separate one if given; otherwise the buyer's when
+    // buyer and consignee are the same party (billing = shipping address).
+    const shipGst = consigneeDifferent
+      ? consigneeGstin.trim().toUpperCase()
+      : sameAsShip
+      ? buyerGst
+      : '';
     const billing = {
       bill_name: billName,
       bill_address: sameAsShip ? ship.address : bill.address,
       bill_gst: buyerGst || null,
+      // Only sent when present, so ordinary orders don't depend on the column.
+      ...(shipGst ? { ship_gst: shipGst } : {}),
     };
     const orderFields = {
       user_id: user.id,
@@ -430,10 +457,23 @@ export default function Checkout() {
           <span>{inr(taxable)}</span>
         </div>
       )}
-      <div className="flex justify-between text-gray-600">
-        <span>GST (18%)</span>
-        <span>{inr(gst)}</span>
-      </div>
+      {intraState ? (
+        <>
+          <div className="flex justify-between text-gray-600">
+            <span>CGST (9%)</span>
+            <span>{inr(cgst)}</span>
+          </div>
+          <div className="flex justify-between text-gray-600">
+            <span>SGST (9%)</span>
+            <span>{inr(sgst)}</span>
+          </div>
+        </>
+      ) : (
+        <div className="flex justify-between text-gray-600">
+          <span>{supplyState ? 'IGST (18%)' : 'GST (18%)'}</span>
+          <span>{inr(gst)}</span>
+        </div>
+      )}
       <div className="flex justify-between items-center pt-2 border-t mt-2">
         <span className="font-bold text-gray-900">Total</span>
         <span className="text-xl font-bold text-amber-600">{inr(total)}</span>
@@ -573,7 +613,21 @@ export default function Checkout() {
               <input className={field} placeholder="Phone" value={ship.phone} onChange={(e) => setShip({ ...ship, phone: e.target.value })} />
               <input className={`${field} sm:col-span-2`} placeholder="Address *" value={ship.address} onChange={(e) => setShip({ ...ship, address: e.target.value })} />
               <input className={field} placeholder="City *" value={ship.city} onChange={(e) => setShip({ ...ship, city: e.target.value })} />
-              <input className={field} placeholder="State *" value={ship.state} onChange={(e) => setShip({ ...ship, state: e.target.value })} />
+              <select
+                className={field}
+                value={ship.state}
+                onChange={(e) => setShip({ ...ship, state: e.target.value })}
+                aria-label="State"
+              >
+                <option value="">State *</option>
+                {/* Keep a previously typed value selectable if it isn't in the list. */}
+                {ship.state && !GST_STATES.some((s) => s.name === ship.state) && <option value={ship.state}>{ship.state}</option>}
+                {GST_STATES.map((s) => (
+                  <option key={s.code} value={s.name}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
               <input className={field} placeholder="Pincode *" value={ship.pincode} onChange={(e) => setShip({ ...ship, pincode: e.target.value })} />
             </div>
           </div>
@@ -615,6 +669,27 @@ export default function Checkout() {
                 />
               )}
             </div>
+            <label className="mt-3 flex items-center gap-2 text-sm text-gray-700">
+              <input
+                type="checkbox"
+                checked={consigneeDifferent}
+                onChange={(e) => setConsigneeDifferent(e.target.checked)}
+                className="w-4 h-4 accent-amber-600"
+              />
+              <span>Consignee (ship-to) has a different GSTIN</span>
+            </label>
+            {consigneeDifferent && (
+              <div className="mt-2 sm:w-1/2">
+                <input
+                  className={field}
+                  placeholder="Consignee GSTIN"
+                  value={consigneeGstin}
+                  maxLength={15}
+                  onChange={(e) => setConsigneeGstin(e.target.value.toUpperCase())}
+                />
+                <p className="text-xs text-gray-400 mt-1">Printed in the “Consignee (Ship to)” block of your invoice.</p>
+              </div>
+            )}
           </div>
 
           {/* Payment */}

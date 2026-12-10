@@ -55,11 +55,17 @@ Deno.serve(async (req: Request) => {
         try {
           const { data: order } = await admin.from('orders').select('*').eq('id', orderId).single();
           const secret = Deno.env.get('WEBHOOK_SECRET');
-          await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/notify-order`, {
+          const nr = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/notify-order`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...(secret ? { 'x-webhook-secret': secret } : {}) },
+            headers: {
+          'Content-Type': 'application/json',
+          // Functions verify a JWT by default; the service-role key satisfies it.
+          Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
+          ...(secret ? { 'x-webhook-secret': secret } : {}),
+        },
             body: JSON.stringify({ type: 'PAYMENT', record: order }),
           });
+          if (!nr.ok) console.error('notify-order failed:', nr.status, await nr.text());
         } catch (e) {
           console.error('notify-order trigger failed:', e);
         }

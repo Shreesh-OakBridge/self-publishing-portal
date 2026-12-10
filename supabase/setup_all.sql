@@ -1186,3 +1186,6 @@ CREATE POLICY "Admins delete sample chapters" ON storage.objects FOR DELETE TO a
   USING (bucket_id = 'sample-chapters' AND is_admin());
 
 ALTER TABLE publishing_leads ADD COLUMN IF NOT EXISTS sample_path text;
+
+-- ── 20261210100000_orders_ship_gst.sql ──
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS ship_gst text;

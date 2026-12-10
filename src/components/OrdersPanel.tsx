@@ -9,6 +9,7 @@ import { useContent } from '../content/ContentProvider';
 import { stageLabel } from '../lib/productionStages';
 import { SearchBox, SortControl } from './AdminControls';
 import { filterBySearch, sortRows, noSort, type SortState } from '../lib/adminFilter';
+import { downloadInvoice, emailInvoice, invoiceReady } from '../lib/invoice';
 
 interface Order {
   id: string;
@@ -24,6 +25,7 @@ interface Order {
   language: string | null;
   manuscript_status: string | null;
   status: string;
+  payment_status?: string | null;
   production_stage: string | null;
   ship_name: string | null;
   ship_city: string | null;
@@ -53,6 +55,21 @@ export default function OrdersPanel() {
   const [range, setRange] = useState<DateRange>(emptyRange);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortState>(noSort);
+  const [invoiceBusy, setInvoiceBusy] = useState<string | null>(null);
+  const invoiceAction = async (id: string, kind: 'pdf' | 'email') => {
+    setInvoiceBusy(id);
+    try {
+      if (kind === 'pdf') await downloadInvoice(supabase, id);
+      else {
+        await emailInvoice(supabase, id);
+        alert('Invoice emailed to the customer.');
+      }
+    } catch (e) {
+      alert(`Invoice ${kind === 'pdf' ? 'download' : 'email'} failed: ${(e as Error).message}`);
+    } finally {
+      setInvoiceBusy(null);
+    }
+  };
   const [openOrder, setOpenOrder] = useState<Order | null>(null);
   // order_id → count of items awaiting the team (unread author msgs + decisions).
   const [awaiting, setAwaiting] = useState<Record<string, number>>({});
@@ -190,6 +207,7 @@ export default function OrdersPanel() {
                 <th className="px-4 py-3 font-semibold">Ship to</th>
                 <th className="px-4 py-3 font-semibold">Stage</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Invoice</th>
               </tr>
             </thead>
             <tbody>
@@ -251,6 +269,30 @@ export default function OrdersPanel() {
                           </option>
                         ))}
                       </select>
+                      {o.payment_status === 'paid' && <div className="text-[11px] text-green-700 mt-1">Paid online</div>}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-xs">
+                      {o.invoice_number && <div className="font-mono text-gray-500 mb-1">{o.invoice_number}</div>}
+                      {invoiceReady(o) ? (
+                        <div className="flex flex-col gap-1 items-start">
+                          <button
+                            disabled={invoiceBusy === o.id}
+                            onClick={() => invoiceAction(o.id, 'pdf')}
+                            className="text-amber-700 font-semibold hover:underline disabled:opacity-50"
+                          >
+                            Download PDF
+                          </button>
+                          <button
+                            disabled={invoiceBusy === o.id}
+                            onClick={() => invoiceAction(o.id, 'email')}
+                            className="text-amber-700 font-semibold hover:underline disabled:opacity-50"
+                          >
+                            {invoiceBusy === o.id ? 'Working…' : 'Email to customer'}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-gray-400">After payment</span>
+                      )}
                     </td>
                   </tr>
                 );

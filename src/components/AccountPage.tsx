@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { downloadInvoice, invoiceReady } from '../lib/invoice';
 import {
   BookOpen,
   LogOut,
@@ -37,6 +38,8 @@ interface Order {
   discount: number | null;
   coupon_code: string | null;
   status: string;
+  payment_status: string | null;
+  invoice_number: string | null;
   production_stage: string | null;
   created_at: string;
 }
@@ -102,6 +105,7 @@ export default function AccountPage() {
   const { projectWorkspace } = useContent();
   const [calculations, setCalculations] = useState<Calculation[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [invoiceBusy, setInvoiceBusy] = useState<string | null>(null);
   // order_id → count of workspace items needing the author (team msgs + pending proofs).
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [quotes, setQuotes] = useState<Quote[]>([]);
@@ -136,7 +140,7 @@ export default function AccountPage() {
           .order('created_at', { ascending: false }),
         supabase
           .from('orders')
-          .select('id, plan, customization_id, amount, discount, coupon_code, status, production_stage, created_at')
+          .select('id, plan, customization_id, amount, discount, coupon_code, status, payment_status, invoice_number, production_stage, created_at')
           .eq('user_id', user.id)
           .order('created_at', { ascending: false }),
         supabase
@@ -339,6 +343,7 @@ export default function AccountPage() {
                           <th className="px-4 py-3 font-semibold">Amount</th>
                           <th className="px-4 py-3 font-semibold">Stage</th>
                           <th className="px-4 py-3 font-semibold">Status</th>
+                          <th className="px-4 py-3 font-semibold">Invoice</th>
                           <th className="px-4 py-3 font-semibold text-right">Workspace</th>
                         </tr>
                       </thead>
@@ -372,6 +377,29 @@ export default function AccountPage() {
                               <span className={`px-2 py-1 rounded-full text-xs font-semibold capitalize ${statusColor(o.status)}`}>
                                 {o.status.replace('_', ' ')}
                               </span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              {invoiceReady(o) ? (
+                                <button
+                                  onClick={async () => {
+                                    setInvoiceBusy(o.id);
+                                    try {
+                                      await downloadInvoice(supabase, o.id);
+                                    } catch (e) {
+                                      alert(`Could not download the invoice: ${(e as Error).message}`);
+                                    } finally {
+                                      setInvoiceBusy(null);
+                                    }
+                                  }}
+                                  disabled={invoiceBusy === o.id}
+                                  className="text-amber-700 font-semibold hover:underline disabled:opacity-50"
+                                  title={o.invoice_number ?? undefined}
+                                >
+                                  {invoiceBusy === o.id ? 'Preparing…' : 'Download PDF'}
+                                </button>
+                              ) : (
+                                <span className="text-xs text-gray-400">After payment</span>
+                              )}
                             </td>
                             <td className="px-4 py-3 text-right">
                               <button
