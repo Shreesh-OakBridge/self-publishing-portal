@@ -36,7 +36,7 @@ const TABS = [
   { key: 'manuscripts', label: 'Manuscripts', Icon: BookText, roles: ['owner', 'admin'] },
   { key: 'orders', label: 'Orders', Icon: ShoppingBag, roles: ['owner', 'admin'] },
   { key: 'workspace', label: 'Workspace', Icon: MessagesSquare, roles: ['owner', 'admin'] },
-  { key: 'quotes', label: 'Quotes', Icon: ClipboardList, roles: ['owner', 'admin'] },
+  { key: 'quotes', label: 'Quotes (archive)', Icon: ClipboardList, roles: ['owner', 'admin'] },
   { key: 'authors', label: 'Authors', Icon: Users, roles: ['owner', 'admin'] },
   { key: 'books', label: 'Books', Icon: Library, roles: ['owner', 'admin'] },
   { key: 'promotions', label: 'Promotions', Icon: Tag, roles: ['owner', 'admin'] },
@@ -137,6 +137,16 @@ export default function AdminDashboard() {
     return list;
   })();
   const visibleTabs = orderedTabs.filter((t) => (t.roles as readonly string[]).includes(role));
+  // New author requests waiting for the team (sidebar badge).
+  const [openRequests, setOpenRequests] = useState(0);
+  useEffect(() => {
+    if (!session) return;
+    supabase
+      .from('support_requests')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'open')
+      .then(({ count }) => setOpenRequests(count ?? 0));
+  }, [session, tab]);
 
   const reorderNav = (fromKey: string, toKey: string) => {
     if (fromKey === toKey) return;
@@ -328,6 +338,11 @@ export default function AdminDashboard() {
               <GripVertical className="w-3.5 h-3.5 text-gray-300 group-hover:text-gray-400 cursor-grab flex-shrink-0" />
               <t.Icon className="w-4 h-4 flex-shrink-0" />
               <span>{t.label}</span>
+              {t.key === 'requests' && openRequests > 0 && (
+                <span className="ml-auto min-w-[1.25rem] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center">
+                  {openRequests}
+                </span>
+              )}
             </button>
           ))}
         </nav>

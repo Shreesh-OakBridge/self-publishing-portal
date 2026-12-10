@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Shield,
   ShoppingBag,
-  FileText,
   HelpCircle,
   KeyRound,
   LogOut,
@@ -19,7 +18,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../lib/auth';
 import { useContent } from '../content/ContentProvider';
 import { go, stripBase, withBase } from '../lib/basePath';
-import { linkKind, navigateToSection } from '../lib/navLinks';
+import { linkKind, navigateToSection, serviceAnchor } from '../lib/navLinks';
 import { useCurrentPlan } from '../lib/useCurrentPlan';
 import UpgradeNudge, { UpgradeRequestModal } from './UpgradeNudge';
 
@@ -230,7 +229,7 @@ export default function Navigation() {
                             return (
                               <div key={s.title} className="relative" onMouseEnter={() => setOpenChild(hasChildren ? i : null)}>
                                 <button
-                                  onClick={() => goTo('/services')}
+                                  onClick={() => goTo(`/services#${serviceAnchor(s.title)}`)}
                                   className="flex w-full items-center justify-between gap-2 text-left px-3 py-2 rounded-lg hover:bg-amber-50 transition-colors"
                                 >
                                   <span>
@@ -245,7 +244,7 @@ export default function Navigation() {
                                       {children.map((c) => (
                                         <button
                                           key={c.label}
-                                          onClick={() => goTo(c.url || '/services')}
+                                          onClick={() => goTo(c.url || `/services#${serviceAnchor(s.title)}`)}
                                           className="block w-full text-left px-3 py-2 rounded-lg hover:bg-amber-50 transition-colors"
                                         >
                                           <span className="block text-sm font-semibold text-gray-800">{c.label}</span>
@@ -331,7 +330,6 @@ export default function Navigation() {
                       { icon: ShoppingBag, label: 'My Orders', path: '/account#orders' },
                       { icon: LifeBuoy, label: 'My Requests', path: '/account#requests' },
                       { icon: Award, label: 'Author Hub', path: '/hub' },
-                      { icon: FileText, label: 'Get a Quote', path: '/quote' },
                       { icon: HelpCircle, label: 'Need Help?', path: '/faq' },
                       { icon: KeyRound, label: 'Change Password', path: '/reset-password' },
                     ].map(({ icon: Icon, label, path: p }) => (
@@ -416,9 +414,6 @@ export default function Navigation() {
                   </button>
                   <button onClick={() => goTo('/account#requests')} className={mobileLink(false)}>
                     My Requests
-                  </button>
-                  <button onClick={() => goTo('/quote')} className={mobileLink(false)}>
-                    Get a Quote
                   </button>
                   <button onClick={() => goTo('/faq')} className={mobileLink(false)}>
                     Need Help?

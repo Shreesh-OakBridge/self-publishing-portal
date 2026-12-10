@@ -35,7 +35,6 @@ import ProjectPage from './components/ProjectPage';
 import AuthorHub from './components/AuthorHub';
 import StaticPage from './components/StaticPage';
 import GetStarted from './components/GetStarted';
-import QuotePage from './components/QuotePage';
 import AuthorDashboard from './components/AuthorDashboard';
 import Breadcrumbs from './components/Breadcrumbs';
 
@@ -161,6 +160,14 @@ function HomePage() {
 
 // Shell for standalone pages: fixed nav + content (padded below the nav) + footer.
 // Pass `crumb` to show a "Home › <crumb>" breadcrumb above the content.
+// Signed-in authors get the full calculator (saves projections to My Account);
+// visitors get the public estimator instead of a login wall.
+function RoyaltyRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  return user ? <RoyaltyCalculator /> : <RoyaltyEstimator />;
+}
+
 function SubPage({ children, crumb }: { children: ReactNode; crumb?: string }) {
   return (
     <div className="min-h-screen bg-white pb-16 md:pb-0">
@@ -183,6 +190,12 @@ function App() {
   let path = stripBase(window.location.pathname);
   // /pricing is a common guess (and appears in old links) — serve the plans
   // page and rewrite the URL to the canonical /plans, keeping any #anchor.
+  // /quote (old customiser quote page) → Design Your Book, which now sends the
+  // preferences straight to a relationship manager. Keeps any ?plan/paper… params.
+  if (path === '/quote') {
+    window.history.replaceState(null, '', withBase('/customize') + window.location.search);
+    path = '/customize';
+  }
   if (path === '/pricing') {
     window.history.replaceState(null, '', withBase('/plans') + window.location.search + window.location.hash);
     path = '/plans';
@@ -234,19 +247,13 @@ function App() {
   if (path === '/royalty-calculator')
     return (
       <SubPage>
-        <RoyaltyCalculator />
+        <RoyaltyRoute />
       </SubPage>
     );
   if (path === '/get-started')
     return (
       <SubPage>
         <GetStarted />
-      </SubPage>
-    );
-  if (path === '/quote')
-    return (
-      <SubPage>
-        <QuotePage />
       </SubPage>
     );
   if (path === '/journeys')

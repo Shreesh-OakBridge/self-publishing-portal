@@ -3,7 +3,7 @@ import { useAuth } from '../lib/auth';
 import { go, stripBase } from '../lib/basePath';
 
 // Pages where a bottom tab bar would get in the way (focused flows / admin).
-const HIDDEN = ['/admin', '/checkout', '/login', '/signup', '/reset-password', '/quote'];
+const HIDDEN = ['/admin', '/checkout', '/login', '/signup', '/reset-password'];
 
 // Mobile-only bottom navigation tray for easy one-handed access. Adapts to
 // auth state: shows quick links + an account badge when signed in, or

@@ -1,8 +1,15 @@
+import { useEffect } from 'react';
 import { useContent } from '../content/ContentProvider';
+import { serviceAnchor } from '../lib/navLinks';
 import { withBase } from '../lib/basePath';
 import { resolveServiceIcon } from '../lib/serviceIcons';
 
 export default function ServicesPage() {
+  // Arriving from the header menu (/services#cover-design) → jump to that card.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 150);
+  }, []);
   const { services } = useContent();
 
   return (
@@ -19,7 +26,8 @@ export default function ServicesPage() {
             return (
               <div
                 key={s.title}
-                className="bg-white border border-gray-200 rounded-2xl p-7 hover:shadow-lg hover:border-amber-200 transition-all"
+                id={serviceAnchor(s.title)}
+                className="scroll-mt-28 bg-white border border-gray-200 rounded-2xl p-7 hover:shadow-lg hover:border-amber-200 transition-all"
               >
                 <div className="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center mb-4">
                   <Icon className="w-6 h-6 text-amber-600" />

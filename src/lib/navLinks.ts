@@ -12,8 +12,12 @@ const SECTION_PAGES: Record<string, string> = {
   blog: '/blog',
 };
 
-export function navigateToSection(id: string): void {
+// Old section ids saved in menus → their current equivalent.
+const SECTION_ALIASES: Record<string, string> = { process: 'milestones' };
+
+export function navigateToSection(rawId: string): void {
   const onHome = stripBase(window.location.pathname) === '';
+  const id = onHome && !document.getElementById(rawId) && SECTION_ALIASES[rawId] ? SECTION_ALIASES[rawId] : rawId;
   const el = onHome ? document.getElementById(id) : null;
   if (el) {
     el.scrollIntoView({ behavior: 'smooth' });
@@ -23,6 +27,10 @@ export function navigateToSection(id: string): void {
   if (page) go(page);
   else if (!onHome) go(`/#${id}`);
 }
+
+// Stable anchor for a service card on /services (e.g. "Cover Design" → "cover-design").
+export const serviceAnchor = (title: string) =>
+  title.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export function linkKind(url: string): LinkKind {
   if (/^https?:\/\//i.test(url)) return 'external';

@@ -28,8 +28,9 @@ export default function VideoSection() {
           <p className="text-xl text-gray-600 max-w-3xl mx-auto">{video.subheading}</p>
         </div>
 
+        {video.videoUrl && (
         <div className="bg-white rounded-3xl shadow-2xl overflow-hidden mb-12">
-          {playing && video.videoUrl ? (
+          {playing ? (
             <div className="aspect-video">
               {isFileUrl(video.videoUrl) ? (
                 <video
@@ -53,9 +54,9 @@ export default function VideoSection() {
             <div
               className="aspect-video bg-gradient-to-br from-amber-900 to-stone-900 bg-cover bg-center relative group cursor-pointer"
               style={video.posterUrl ? { backgroundImage: `url(${video.posterUrl})` } : undefined}
-              onClick={() => video.videoUrl && setPlaying(true)}
-              role={video.videoUrl ? 'button' : undefined}
-              aria-label={video.videoUrl ? 'Play video' : undefined}
+              onClick={() => setPlaying(true)}
+              role="button"
+              aria-label="Play video"
             >
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="w-20 h-20 bg-white/90 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -70,6 +71,7 @@ export default function VideoSection() {
             </div>
           )}
         </div>
+        )}
 
         <div className="grid md:grid-cols-2 gap-12 mb-12">
           <div>

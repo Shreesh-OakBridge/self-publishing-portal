@@ -152,7 +152,7 @@ export default function Planner() {
   const startPlan = () => {
     track('get_started', { source: 'planner', plan: estimate.plan?.name ?? null, journey: journeySlug ?? null });
     if (estimate.planIsQuote) {
-      go(`/quote?plan=${encodeURIComponent(estimate.plan?.name || '')}`);
+      setTalkOpen(true);
     } else {
       go(`/checkout?plan=${encodeURIComponent(estimate.plan?.name || '')}`);
     }
@@ -426,8 +426,8 @@ export default function Planner() {
               <button onClick={startPlan} className="bg-amber-600 text-white px-5 py-3 rounded-xl font-semibold hover:bg-amber-700">
                 {estimate.planIsQuote ? `Request ${estimate.plan?.name} quote` : `Start with ${estimate.plan?.name}`}
               </button>
-              <button onClick={() => go('/quote')} className="border border-gray-300 text-gray-700 px-5 py-3 rounded-xl font-semibold hover:bg-gray-50">
-                Get a detailed quote
+              <button onClick={() => go('/customize')} className="border border-gray-300 text-gray-700 px-5 py-3 rounded-xl font-semibold hover:bg-gray-50">
+                Design your book
               </button>
               <button onClick={() => setTalkOpen(true)} className="border border-gray-300 text-gray-700 px-5 py-3 rounded-xl font-semibold hover:bg-gray-50">
                 Talk to us

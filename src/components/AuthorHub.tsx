@@ -244,14 +244,15 @@ export default function AuthorHub() {
         </section>
 
         {/* Community & resources */}
-        {authorHub.community.length > 0 && (
+        {/* Only links that exist — no “coming soon” tiles. */}
+        {authorHub.community.some((c) => c.url) && (
           <section>
             <div className="flex items-center gap-2 mb-3">
               <Sparkles className="w-5 h-5 text-amber-600" />
               <h2 className="text-xl font-bold text-gray-900">Community &amp; resources</h2>
             </div>
             <div className="grid sm:grid-cols-3 gap-3">
-              {authorHub.community.map((c) => {
+              {authorHub.community.filter((c) => c.url).map((c) => {
                 const inner = (
                   <>
                     <p className="font-semibold text-gray-900 flex items-center gap-1">

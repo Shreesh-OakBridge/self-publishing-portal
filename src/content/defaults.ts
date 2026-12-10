@@ -481,7 +481,8 @@ export const HOME_SECTIONS: { key: string; label: string }[] = [
 ];
 
 // Sections hidden by default (the admin can switch them back on in Layout).
-const HIDDEN_BY_DEFAULT = new Set(['about']);
+// 'process' (old video + steps block) is superseded by the milestones stepper.
+const HIDDEN_BY_DEFAULT = new Set(['about', 'process']);
 const defaultHomeLayout = () =>
   HOME_SECTIONS.map((s) => ({ key: s.key, enabled: !HIDDEN_BY_DEFAULT.has(s.key) }));
 
@@ -755,7 +756,6 @@ export const defaultContent: SiteContent = {
       { title: 'Professional Editing', description: 'Our experienced editors polish your manuscript to professional standards.' },
       { title: 'Design & Formatting', description: 'Custom cover design and interior layout that makes your book stand out.' },
       { title: 'Publication & Distribution', description: 'We handle ISBN and distribution to major retailers worldwide.' },
-      { title: 'Marketing Support', description: 'Launch strategies, promotional materials, and ongoing marketing guidance.' },
     ],
     partnershipTitle: 'Ongoing Partnership',
     partnershipText:
@@ -1755,7 +1755,7 @@ export const defaultContent: SiteContent = {
           { label: 'About Us', url: '/about', enabled: true },
           { label: 'Services', url: '/services', enabled: true },
           { label: 'Blog', url: '/blog', enabled: true },
-          { label: 'Our Process', url: '#process', enabled: true },
+          { label: 'How It Works', url: '#milestones', enabled: true },
           { label: 'FAQ', url: '/faq', enabled: true },
         ],
       },
@@ -1766,7 +1766,7 @@ export const defaultContent: SiteContent = {
           { label: 'Home', url: '#home', enabled: true },
           { label: 'Pricing Plans', url: '#plans', enabled: true },
           { label: 'Customize a Book', url: '/customize', enabled: true },
-          { label: 'Royalty Calculator', url: '/royalty-calculator', enabled: true },
+          { label: 'Royalty Calculator', url: '#royalty', enabled: true },
           { label: 'Submit Manuscript', url: '#submit', enabled: true },
         ],
       },

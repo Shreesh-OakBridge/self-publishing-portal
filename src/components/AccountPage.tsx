@@ -234,7 +234,8 @@ export default function AccountPage() {
               </div>
             </div>
             <nav className="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible -mx-4 px-4 md:mx-0 md:px-0 pb-1 md:pb-0">
-              {TABS.map(({ key, label, icon: Icon }) => {
+              {/* Legacy quote requests: shown only to authors who have some. */}
+              {TABS.filter((t) => t.key !== 'quotes' || quotes.length > 0 || tab === 'quotes').map(({ key, label, icon: Icon }) => {
                 const active = tab === key;
                 return (
                   <button
