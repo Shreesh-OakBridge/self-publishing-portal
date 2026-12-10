@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
 import { resolveServiceIcon } from '../lib/serviceIcons';
 import { go } from '../lib/basePath';
@@ -29,9 +29,24 @@ export default function GetStarted() {
   // Journey is an optional intent hint — the funnel only requires the two
   // qualifying answers below, then sends the visitor to the plans.
   const ready = language && status;
+  // Once the visitor tries to continue, missing answers are flagged clearly
+  // (button stays clickable so it never looks broken).
+  const [tried, setTried] = useState(false);
+  const languageRef = useRef<HTMLDivElement>(null);
+  const statusRef = useRef<HTMLDivElement>(null);
+  const missing = [!language && 'your book’s language', !status && 'how ready your script is'].filter(Boolean) as string[];
+  const langErr = tried && !language;
+  const statusErr = tried && !status;
 
   const proceed = () => {
-    if (!ready) return;
+    if (!ready) {
+      setTried(true);
+      const first = !language ? languageRef.current : statusRef.current;
+      first?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      (first?.querySelector('button') as HTMLButtonElement | null)?.focus({ preventScroll: true });
+      track('click_event', { label: 'get_started_incomplete', missing: missing.join(',') });
+      return;
+    }
     try {
       sessionStorage.setItem(
         'ob_onboarding',
@@ -143,42 +158,67 @@ export default function GetStarted() {
         )}
 
         {/* Language */}
-        <div className="mb-10">
-          <h2 className="text-lg font-bold text-gray-900 mb-4">
-            {g.languageHeading} <span className="text-red-500">*</span>
+        <div
+          ref={languageRef}
+          className={`mb-8 rounded-2xl p-5 transition-colors ${langErr ? 'bg-red-50 ring-2 ring-red-300' : ''}`}
+        >
+          <h2 id="gs-language" className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            {g.languageHeading} <span className="text-red-500" aria-hidden="true">*</span>
+            {language && <CheckCircle2 className="w-5 h-5 text-green-600" aria-label="Answered" />}
           </h2>
-          <div className="flex flex-wrap gap-x-8 gap-y-3">
+          <div role="radiogroup" aria-labelledby="gs-language" aria-required="true" aria-invalid={langErr} className="flex flex-wrap gap-x-8 gap-y-3">
             {g.languages.map((l) => (
               <Radio key={l} checked={language === l} label={l} onClick={() => setLanguage(l)} />
             ))}
           </div>
+          {langErr && (
+            <p className="mt-3 text-sm font-semibold text-red-700 flex items-center gap-1.5" role="alert">
+              <AlertCircle className="w-4 h-4" /> Please choose the language your book is written in.
+            </p>
+          )}
         </div>
 
         {/* Manuscript status */}
-        <div className="mb-10">
-          <h2 className="text-lg font-bold text-gray-900 mb-4">
-            {g.statusHeading} <span className="text-red-500">*</span>
+        <div
+          ref={statusRef}
+          className={`mb-8 rounded-2xl p-5 transition-colors ${statusErr ? 'bg-red-50 ring-2 ring-red-300' : ''}`}
+        >
+          <h2 id="gs-status" className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            {g.statusHeading} <span className="text-red-500" aria-hidden="true">*</span>
+            {status && <CheckCircle2 className="w-5 h-5 text-green-600" aria-label="Answered" />}
           </h2>
-          <div className="flex flex-wrap gap-x-8 gap-y-3">
+          <div role="radiogroup" aria-labelledby="gs-status" aria-required="true" aria-invalid={statusErr} className="flex flex-wrap gap-x-8 gap-y-3">
             {g.statuses.map((s) => (
               <Radio key={s} checked={status === s} label={s} onClick={() => setStatus(s)} />
             ))}
           </div>
+          {statusErr && (
+            <p className="mt-3 text-sm font-semibold text-red-700 flex items-center gap-1.5" role="alert">
+              <AlertCircle className="w-4 h-4" /> Please tell us how ready your script is.
+            </p>
+          )}
         </div>
 
         {/* CTA */}
         <div className="text-center">
+          <p className={`text-sm font-semibold mb-3 ${ready ? 'text-green-700' : 'text-gray-600'}`}>
+            {ready ? '✓ All required answers done' : `${2 - missing.length} of 2 required answers done`}
+          </p>
           <button
             onClick={proceed}
-            disabled={!ready}
-            className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-600 to-amber-800 text-white px-10 py-4 rounded-full text-lg font-semibold hover:from-amber-700 hover:to-amber-900 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            aria-describedby="gs-missing"
+            className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-600 to-amber-800 text-white px-10 py-4 rounded-full text-lg font-semibold hover:from-amber-700 hover:to-amber-900 transition-all"
           >
             {g.ctaLabel}
             <ArrowRight className="w-5 h-5" />
           </button>
           {!ready ? (
-            <p className="text-sm text-gray-400 mt-3">
-              Please select a language and your manuscript status to continue.
+            <p
+              id="gs-missing"
+              role={tried ? 'alert' : undefined}
+              className={`text-sm mt-3 ${tried ? 'text-red-700 font-semibold' : 'text-gray-500'}`}
+            >
+              Still needed: {missing.join(' and ')}.
             </p>
           ) : (
             <p className="text-sm text-gray-500 mt-3">

@@ -103,6 +103,7 @@ export default function Checkout() {
   // Remember the pending order so retries update it instead of creating a new one.
   const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [triedSubmit, setTriedSubmit] = useState(false);
 
   const [ship, setShip] = useState({ name: '', phone: '', address: '', city: '', state: '', pincode: '' });
   const [sameAsShip, setSameAsShip] = useState(true);
@@ -227,14 +228,45 @@ export default function Checkout() {
     return /^[6-9][0-9]{9}$/.test(d) ? d : '';
   })();
 
+  // Required fields, in page order — used to name exactly what's missing,
+  // outline those fields, and jump to the first one.
+  const requiredFields: { key: string; label: string; ok: boolean }[] = [
+    { key: 'ship-name', label: 'full name', ok: !!ship.name.trim() },
+    { key: 'ship-address', label: 'address', ok: !!ship.address.trim() },
+    { key: 'ship-city', label: 'city', ok: !!ship.city.trim() },
+    { key: 'ship-state', label: 'state', ok: !!ship.state.trim() },
+    { key: 'ship-pincode', label: 'pincode', ok: /^\d{6}$/.test(ship.pincode.trim()) },
+    { key: 'author-name', label: 'author name', ok: !!author.trim() },
+  ];
+  const missingFields = requiredFields.filter((f) => !f.ok);
+  const bad = (key: string) => triedSubmit && requiredFields.some((f) => f.key === key && !f.ok);
+  const errRing = ' border-red-400 ring-2 ring-red-200 bg-red-50/40';
+
+  const failAt = (msg: string, fieldId?: string) => {
+    setError(msg);
+    const el = fieldId ? document.getElementById(fieldId) : null;
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      (el as HTMLInputElement).focus({ preventScroll: true });
+    }
+  };
+
   const placeOrder = () => {
     if (!user || conflict) return;
-    if (ship.phone.trim() && !normalizedPhone) {
-      setError('Please enter a valid 10-digit mobile number (or leave it blank).');
+    setTriedSubmit(true);
+    if (missingFields.length) {
+      const names = missingFields.map((f) => f.label);
+      const pinOnly = missingFields.length === 1 && missingFields[0].key === 'ship-pincode' && ship.pincode.trim();
+      failAt(
+        pinOnly
+          ? 'Please enter a valid 6-digit pincode.'
+          : `${missingFields.length} required field${missingFields.length > 1 ? 's' : ''} still empty: ${names.join(', ')}.`,
+        missingFields[0].key,
+      );
       return;
     }
-    if (!ship.name.trim() || !ship.address.trim() || !ship.city.trim() || !ship.state.trim() || !ship.pincode.trim()) {
-      setError('Please complete the required shipping fields (name, address, city, state, pincode).');
+    if (ship.phone.trim() && !normalizedPhone) {
+      failAt('Please enter a valid 10-digit mobile number (or leave it blank).', 'ship-phone');
       return;
     }
     if (!author.trim()) {
@@ -609,12 +641,14 @@ export default function Checkout() {
           <div className="bg-white rounded-2xl border p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-4">Shipping address</h2>
             <div className="grid sm:grid-cols-2 gap-3">
-              <input className={field} placeholder="Full name *" value={ship.name} onChange={(e) => setShip({ ...ship, name: e.target.value })} />
-              <input className={field} placeholder="Phone" value={ship.phone} onChange={(e) => setShip({ ...ship, phone: e.target.value })} />
-              <input className={`${field} sm:col-span-2`} placeholder="Address *" value={ship.address} onChange={(e) => setShip({ ...ship, address: e.target.value })} />
-              <input className={field} placeholder="City *" value={ship.city} onChange={(e) => setShip({ ...ship, city: e.target.value })} />
+              <input id="ship-name" aria-invalid={bad('ship-name')} className={field + (bad('ship-name') ? errRing : '')} placeholder="Full name *" value={ship.name} onChange={(e) => setShip({ ...ship, name: e.target.value })} />
+              <input id="ship-phone" type="tel" className={field} placeholder="Mobile (optional)" value={ship.phone} onChange={(e) => setShip({ ...ship, phone: e.target.value })} />
+              <input id="ship-address" aria-invalid={bad('ship-address')} className={`${field} sm:col-span-2` + (bad('ship-address') ? errRing : '')} placeholder="Address *" value={ship.address} onChange={(e) => setShip({ ...ship, address: e.target.value })} />
+              <input id="ship-city" aria-invalid={bad('ship-city')} className={field + (bad('ship-city') ? errRing : '')} placeholder="City *" value={ship.city} onChange={(e) => setShip({ ...ship, city: e.target.value })} />
               <select
-                className={field}
+                id="ship-state"
+                aria-invalid={bad('ship-state')}
+                className={field + (bad('ship-state') ? errRing : '')}
                 value={ship.state}
                 onChange={(e) => setShip({ ...ship, state: e.target.value })}
                 aria-label="State"
@@ -628,7 +662,7 @@ export default function Checkout() {
                   </option>
                 ))}
               </select>
-              <input className={field} placeholder="Pincode *" value={ship.pincode} onChange={(e) => setShip({ ...ship, pincode: e.target.value })} />
+              <input id="ship-pincode" inputMode="numeric" maxLength={6} aria-invalid={bad('ship-pincode')} className={field + (bad('ship-pincode') ? errRing : '')} placeholder="Pincode *" value={ship.pincode} onChange={(e) => setShip({ ...ship, pincode: e.target.value.replace(/[^0-9]/g, '') })} />
             </div>
           </div>
 
@@ -636,7 +670,7 @@ export default function Checkout() {
           <div className="bg-white rounded-2xl border p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-4">Billing &amp; invoice details</h2>
             <div className="mb-4">
-              <input className={field} placeholder="Author name *" value={author} onChange={(e) => setAuthor(e.target.value)} />
+              <input id="author-name" aria-invalid={bad('author-name')} className={field + (bad('author-name') ? errRing : '')} placeholder="Author name *" value={author} onChange={(e) => setAuthor(e.target.value)} />
               <p className="text-xs text-gray-400 mt-1">As it should appear on your invoice (use a pen name if your book is published under one).</p>
             </div>
             <label className="flex items-center space-x-2 mb-4 text-sm text-gray-700">
@@ -791,6 +825,16 @@ export default function Checkout() {
               {placing ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShoppingCart className="w-4 h-4" />}
               <span>{placing ? 'Placing…' : paymentsLive ? 'Place Order & Pay' : 'Place Order'}</span>
             </button>
+            {error && (
+              <p role="alert" className="mt-3 text-sm font-semibold text-red-700 flex items-start gap-1.5">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" /> {error}
+              </p>
+            )}
+            {!error && triedSubmit === false && missingFields.length > 0 && (
+              <p className="mt-2 text-xs text-gray-500 text-center">
+                Fields marked * are required ({missingFields.length} left).
+              </p>
+            )}
             <p className="text-xs text-gray-400 mt-2 text-center">Inclusive of 18% GST. Shipping calculated at confirmation.</p>
           </div>
         </div>
