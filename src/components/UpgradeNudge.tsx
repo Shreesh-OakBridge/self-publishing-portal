@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { ArrowUpRight, Check, Clock, Crown, Sparkles, Table2 } from 'lucide-react';
-import { useAuth } from '../lib/auth';
 import { useContent } from '../content/ContentProvider';
 import { go } from '../lib/basePath';
 import { track } from '../lib/track';
 import { fillPlanNames, upgradeGains, type CurrentPlanInfo } from '../lib/useCurrentPlan';
-import TalkToUsModal from './TalkToUsModal';
+import RequestDialog from './RequestDialog';
 
 const isQuote = (price: string) => !/[0-9]/.test(price || '');
 
@@ -109,38 +108,26 @@ export default function UpgradeNudge({
 }
 
 // The "request an upgrade" form (a lead to the team with the order context).
+// Plan-upgrade request: one step for the signed-in author (no re-typing
+// details). Saved as a tracked request for the team, posted into the order's
+// workspace thread, and visible to the author in My Account → My Requests.
 export function UpgradeRequestModal({
   open,
   onClose,
   info,
   source,
+  toPlan,
 }: {
   open: boolean;
   onClose: () => void;
   info: CurrentPlanInfo;
   source: string;
+  toPlan?: string;
 }) {
-  const { user } = useAuth();
   const { plan, nextPlan, order } = info;
   if (!plan) return null;
-  const name =
-    (user?.user_metadata?.full_name as string) ||
-    [user?.user_metadata?.first_name, user?.user_metadata?.last_name].filter(Boolean).join(' ') ||
-    '';
-  return (
-    <TalkToUsModal
-      open={open}
-      onClose={onClose}
-      plan={nextPlan?.name ?? plan.name}
-      name={name}
-      email={user?.email ?? ''}
-      context={[
-        `Upgrade request: ${plan.name} → ${nextPlan?.name ?? '—'}`,
-        order ? `Order: ${order.id} · stage: ${order.production_stage ?? '—'} · status: ${order.status}` : '',
-        `Requested from: ${source}`,
-      ]
-        .filter(Boolean)
-        .join('\n')}
-    />
-  );
+  const to = toPlan ?? nextPlan?.name;
+  if (!to) return null;
+  void source;
+  return <RequestDialog open={open} onClose={onClose} upgrade={{ from: plan.name, to, orderId: order?.id ?? null }} />;
 }

@@ -13,6 +13,7 @@ import {
   User,
   Award,
   Crown,
+  LifeBuoy,
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../lib/auth';
@@ -328,6 +329,7 @@ export default function Navigation() {
                     {[
                       { icon: User, label: 'My Account', path: '/account' },
                       { icon: ShoppingBag, label: 'My Orders', path: '/account#orders' },
+                      { icon: LifeBuoy, label: 'My Requests', path: '/account#requests' },
                       { icon: Award, label: 'Author Hub', path: '/hub' },
                       { icon: FileText, label: 'Get a Quote', path: '/quote' },
                       { icon: HelpCircle, label: 'Need Help?', path: '/faq' },
@@ -411,6 +413,9 @@ export default function Navigation() {
                     className="block w-full text-center bg-amber-600 text-white px-6 py-2.5 rounded-full hover:bg-amber-700 font-medium"
                   >
                     {accountLabel}
+                  </button>
+                  <button onClick={() => goTo('/account#requests')} className={mobileLink(false)}>
+                    My Requests
                   </button>
                   <button onClick={() => goTo('/quote')} className={mobileLink(false)}>
                     Get a Quote

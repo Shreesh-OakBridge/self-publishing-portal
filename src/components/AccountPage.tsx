@@ -10,11 +10,13 @@ import {
   FileText,
   FileUp,
   User,
+  LifeBuoy,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { useContent } from '../content/ContentProvider';
 import ProfileEditor from './ProfileEditor';
+import MyRequests from './MyRequests';
 import ManuscriptUpload from './ManuscriptUpload';
 import StageTracker from './StageTracker';
 import { stageLabel } from '../lib/productionStages';
@@ -84,6 +86,7 @@ const fmtDate = (d: string) =>
 const TABS = [
   { key: 'profile', label: 'Profile', icon: User },
   { key: 'orders', label: 'My Orders', icon: ShoppingBag },
+  { key: 'requests', label: 'My Requests', icon: LifeBuoy },
   { key: 'quotes', label: 'Quote Requests', icon: FileText },
   { key: 'manuscripts', label: 'Manuscripts', icon: FileUp },
   { key: 'royalty', label: 'Royalty', icon: Calculator },
@@ -470,6 +473,15 @@ export default function AccountPage() {
                   </div>
                 )}
               </section>
+            )}
+
+            {tab === 'requests' && (
+              <MyRequests
+                orders={orders.map((o) => ({
+                  id: o.id,
+                  label: `${o.plan || 'Custom book'} · ${fmtDate(o.created_at)}`,
+                }))}
+              />
             )}
 
             {tab === 'manuscripts' && <ManuscriptUpload />}
