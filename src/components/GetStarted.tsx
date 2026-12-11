@@ -206,7 +206,7 @@ export default function GetStarted() {
 
         {/* CTA — on phones/tablets it floats above the bottom nav so Continue is
             always in reach; on desktop it sits in place below the questions. */}
-        <div className="sticky bottom-16 md:bottom-0 lg:static z-30 -mx-4 px-4 py-3 lg:mx-0 lg:px-0 lg:py-0 bg-white/95 backdrop-blur border-t border-gray-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] lg:bg-transparent lg:backdrop-blur-none lg:border-0 lg:shadow-none">
+        <div className="sticky sticky-above-bottom-nav bottom-16 md:bottom-0 lg:static z-30 -mx-4 px-4 py-3 lg:mx-0 lg:px-0 lg:py-0 bg-white/95 backdrop-blur border-t border-gray-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] lg:bg-transparent lg:backdrop-blur-none lg:border-0 lg:shadow-none">
           <div className="flex items-center justify-between gap-3 lg:flex-col lg:justify-center lg:gap-0 lg:text-center">
             <p className={`text-sm font-semibold lg:mb-3 ${ready ? 'text-green-700' : 'text-gray-600'}`}>
               {ready ? '✓ All set' : `${2 - missing.length} of 2 answered`}

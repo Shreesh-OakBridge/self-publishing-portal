@@ -33,7 +33,7 @@ export default function CookieConsent() {
   };
 
   return (
-    <div className="fixed bottom-0 inset-x-0 z-[90] p-3 sm:p-4">
+    <div className="fixed bottom-0 inset-x-0 z-[90] p-3 sm:p-4" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
       <div className="max-w-4xl mx-auto bg-white border shadow-2xl rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex items-start gap-3 flex-1">
           <Cookie className="w-6 h-6 text-amber-600 flex-shrink-0 mt-0.5" />

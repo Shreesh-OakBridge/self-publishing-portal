@@ -855,7 +855,7 @@ export default function Checkout() {
           onClick={() => setTermsModalOpen(false)}
         >
           <div
-            className="bg-white rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col"
+            className="modal-panel bg-white rounded-2xl w-full max-w-lg flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-5 border-b flex items-center justify-between">

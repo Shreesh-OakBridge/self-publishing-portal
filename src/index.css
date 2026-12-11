@@ -5,16 +5,66 @@
 /* ── Brand typography & palette ─────────────────────────────────────────
    One look sitewide: Calibri (Carlito where Calibri isn't installed),
    ink-brown text, gold accents, cream background. */
+/* ── Cross-browser / responsive foundations ────────────────────────────
+   - no sideways scrolling on phones (clip keeps position: sticky working)
+   - iOS Safari: don't inflate text in landscape; no zoom-in when a form
+     field is focused (it zooms on anything under 16px)
+   - modal/menu heights use the dynamic viewport (dvh) where supported, so
+     the address bar on Safari/Chrome mobile never hides the bottom. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html,
+body {
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+.modal-panel {
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mobile-menu-panel {
+  max-height: calc(100vh - 5rem);
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.sheet-panel {
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
 body {
   font-family: Calibri, Carlito, 'Segoe UI', ui-sans-serif, system-ui, -apple-system, Roboto, sans-serif;
   background-color: #fffdf8;
   color: #292524;
 }
 
+/* Floating WhatsApp button + sticky bottom bars sit above the phone's bottom
+   nav and the iPhone home-indicator area (safe-area inset). */
+@media (max-width: 767px) {
+  .wa-float { bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .sticky-above-bottom-nav { bottom: calc(4rem + env(safe-area-inset-bottom)); }
+}
 /* Pages with a sticky bottom CTA (e.g. Get Started): lift the floating
    WhatsApp button above it on phones/tablets. */
 @media (max-width: 1023px) {
-  body.has-sticky-cta .wa-float { bottom: 11rem; }
+  body.has-sticky-cta .wa-float { bottom: calc(11rem + env(safe-area-inset-bottom)); }
 }
 
 /* Hide horizontal scrollbars on mobile carousels (still scrollable/swipeable) */

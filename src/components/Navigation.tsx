@@ -80,6 +80,27 @@ export default function Navigation() {
     return () => window.removeEventListener('scroll', onScroll);
   }, [isHome]);
 
+  // While the mobile menu is open, the page behind it shouldn't scroll (the
+  // menu itself scrolls, so every item — down to Log Out — is reachable).
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setIsMenuOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isMenuOpen]);
+  // Rotating to / resizing into desktop closes the phone menu.
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const onChange = () => mq.matches && setIsMenuOpen(false);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
   // Close the account dropdown on outside click or Escape.
   useEffect(() => {
     if (!accountOpen) return;
@@ -375,7 +396,12 @@ export default function Navigation() {
             )}
           </div>
 
-          <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="md:hidden text-gray-700">
+          <button
+            onClick={() => setIsMenuOpen(!isMenuOpen)}
+            className="md:hidden text-gray-700 p-2 -mr-2"
+            aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={isMenuOpen}
+          >
             {isMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
         </div>
@@ -383,8 +409,8 @@ export default function Navigation() {
 
       {/* Mobile menu */}
       {isMenuOpen && (
-        <div className="md:hidden bg-white border-t shadow-lg">
-          <div className="px-4 py-4 space-y-2">
+        <div className="mobile-menu-panel md:hidden bg-white border-t shadow-lg">
+          <div className="px-4 pt-4 pb-6 space-y-2">
             {headerItems.map((it) =>
               it.url === '/plans' && myPlan ? (
                 <div key="m-my-plan" className="my-2 rounded-2xl border border-amber-200 p-3">

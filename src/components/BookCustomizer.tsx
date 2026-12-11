@@ -580,7 +580,7 @@ export default function BookCustomizer() {
           <div
             role="dialog"
             aria-modal="true"
-            className="bg-white rounded-2xl shadow-xl w-full max-w-md p-8 text-center relative"
+            className="modal-panel bg-white rounded-2xl shadow-xl w-full max-w-md p-8 text-center relative"
             onClick={(e) => e.stopPropagation()}
           >
             <button onClick={() => setDone(false)} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600" aria-label="Close">

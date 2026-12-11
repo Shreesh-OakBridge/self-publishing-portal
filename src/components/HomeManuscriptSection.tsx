@@ -25,11 +25,11 @@ export default function HomeManuscriptSection() {
         {user ? (
           <ManuscriptUpload hideHeading />
         ) : (
-          <div className="grid md:grid-cols-5 gap-6 items-stretch">
-            <div className="md:col-span-3">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-stretch">
+            <div className="md:col-span-3 min-w-0">
               <FreeAssessment />
             </div>
-            <div className="md:col-span-2 bg-gradient-to-br from-amber-50 via-stone-50 to-amber-50 border border-amber-200 rounded-3xl p-8 text-center flex flex-col items-center justify-center">
+            <div className="md:col-span-2 min-w-0 bg-gradient-to-br from-amber-50 via-stone-50 to-amber-50 border border-amber-200 rounded-3xl p-8 text-center flex flex-col items-center justify-center">
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-800 flex items-center justify-center mb-4">
                 <FileText className="w-7 h-7 text-white" />
               </div>

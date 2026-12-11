@@ -64,7 +64,8 @@ export default function UpgradeNudge({
             {fillPlanNames(n.title, plan.name, nextPlan.name)}
           </p>
           {!compact && <p className="text-xs text-gray-600 mt-1">{fillPlanNames(n.text, plan.name, nextPlan.name)}</p>}
-          {gains.length > 0 && (
+          {/* Compact (phone menu): keep it short — details are one tap away. */}
+          {!compact && gains.length > 0 && (
             <ul className="mt-2 space-y-1">
               {gains.map((g) => (
                 <li key={g} className="flex items-start gap-1.5 text-xs text-gray-700">

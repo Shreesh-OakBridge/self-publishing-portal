@@ -349,7 +349,7 @@ export default function PricingPlans() {
           onClick={() => setDetailPlan(null)}
         >
           <div
-            className="bg-white w-full rounded-t-3xl max-h-[88vh] overflow-y-auto"
+            className="sheet-panel bg-white w-full rounded-t-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div
