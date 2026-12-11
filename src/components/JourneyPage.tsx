@@ -1,4 +1,5 @@
-import { CheckCircle, Clock, Tag, ArrowRight, ChevronDown } from 'lucide-react';
+import { CheckCircle, Clock, Tag, ArrowRight } from 'lucide-react';
+import FaqList from './FaqList';
 import { useContent } from '../content/ContentProvider';
 import { resolveServiceIcon } from '../lib/serviceIcons';
 import { go, withBase } from '../lib/basePath';
@@ -135,17 +136,7 @@ export default function JourneyPage({ slug }: { slug: string }) {
         <section className="px-4 py-10 md:py-14">
           <div className="max-w-3xl mx-auto">
             <h2 className="text-2xl font-bold text-gray-900 mb-6 text-center">Questions, answered</h2>
-            <div className="space-y-3">
-              {j.faqs.map((f, i) => (
-                <details key={i} className="group bg-white rounded-2xl border p-5">
-                  <summary className="flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                    <span className="font-semibold text-gray-900 text-[18px] leading-snug">{f.question}</span>
-                    <ChevronDown className="w-5 h-5 text-amber-700 flex-shrink-0 group-open:rotate-180 transition-transform" />
-                  </summary>
-                  <p className="text-gray-600 mt-3 leading-relaxed">{f.answer}</p>
-                </details>
-              ))}
-            </div>
+            <FaqList items={j.faqs} />
           </div>
         </section>
       )}

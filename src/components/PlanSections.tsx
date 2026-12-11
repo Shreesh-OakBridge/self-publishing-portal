@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
-import { Check, ChevronDown, ArrowRight } from 'lucide-react';
+import FaqList from './FaqList';
+import { Check, ArrowRight } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
 import { planIcon, planColor } from '../lib/planStyle';
 
@@ -113,17 +114,7 @@ export function PlanFaq() {
   return (
     <section id="plan-faq" className="scroll-mt-28 mt-16 max-w-3xl mx-auto">
       <h3 className="text-2xl md:text-3xl font-bold text-gray-900 text-center mb-6">{pricing.faqHeading}</h3>
-      <div className="space-y-3">
-        {pricing.faqs.map((f, i) => (
-          <details key={i} className="group bg-white rounded-2xl border border-gray-200 p-5">
-            <summary className="flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-              <span className="font-semibold text-gray-900 text-[18px] leading-snug">{f.question}</span>
-              <ChevronDown className="w-5 h-5 text-amber-700 flex-shrink-0 group-open:rotate-180 transition-transform" />
-            </summary>
-            <p className="text-gray-600 mt-3 leading-relaxed">{f.answer}</p>
-          </details>
-        ))}
-      </div>
+      <FaqList items={pricing.faqs} />
     </section>
   );
 }

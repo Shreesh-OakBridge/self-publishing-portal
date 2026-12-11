@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowRight, ChevronDown, Calculator } from 'lucide-react';
+import FaqList from './FaqList';
+import { ArrowRight, Calculator } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
 import { resolveServiceIcon } from '../lib/serviceIcons';
 import { go, withBase } from '../lib/basePath';
@@ -153,7 +154,7 @@ export function RoyaltyEstimator() {
 // Homepage FAQ — the first few questions, with a link to the full page.
 export function HomeFaq() {
   const { faq } = useContent();
-  const items = faq.items.slice(0, 6);
+  const items = faq.items.slice(0, 8);
   if (!items.length) return null;
   return (
     <section id="faq" className="py-20 px-4 bg-white">
@@ -162,17 +163,7 @@ export function HomeFaq() {
           <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-3">{faq.title}</h2>
           <p className="text-lg text-gray-600">{faq.subtitle}</p>
         </div>
-        <div className="space-y-3">
-          {items.map((f, i) => (
-            <details key={i} className="group bg-white rounded-2xl border border-gray-200 p-5">
-              <summary className="flex items-center justify-between gap-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                <span className="font-semibold text-gray-900 text-[18px] leading-snug">{f.question}</span>
-                <ChevronDown className="w-5 h-5 text-amber-700 flex-shrink-0 group-open:rotate-180 transition-transform" />
-              </summary>
-              <p className="text-gray-600 mt-3 leading-relaxed">{f.answer}</p>
-            </details>
-          ))}
-        </div>
+        <FaqList items={items} />
         <div className="text-center mt-8">
           <a href={withBase('/faq')} className="inline-flex items-center gap-2 font-semibold text-amber-700 hover:text-amber-900">
             See all questions <ArrowRight className="w-4 h-4" />
