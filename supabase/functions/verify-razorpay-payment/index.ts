@@ -44,6 +44,14 @@ Deno.serve(async (req: Request) => {
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     );
+    // The Razorpay order must be the one we created for THIS order (so a
+    // payment for one order can't be used to mark a different one as paid).
+    const { data: current } = await admin.from('orders').select('razorpay_order_id').eq('id', order_id).maybeSingle();
+    if (!current) return json({ ok: false, error: 'Order not found' }, 404);
+    if (current.razorpay_order_id && current.razorpay_order_id !== razorpay_order_id) {
+      console.error('Razorpay order mismatch', { order_id, expected: current.razorpay_order_id, got: razorpay_order_id });
+      return json({ ok: false, error: 'Payment does not match this order' }, 400);
+    }
     const { error } = await admin
       .from('orders')
       .update({

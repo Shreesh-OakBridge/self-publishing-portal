@@ -407,12 +407,20 @@ export default function Checkout() {
       setError('Could not load the payment gateway. Please try again.');
       return;
     }
+    // The server prices the order itself (plan, add-ons, coupon, GST); the
+    // amount isn't taken from the browser.
     const { data, error: ce } = await supabase.functions.invoke('create-razorpay-order', {
-      body: { amount: total, order_id: orderId, email: user?.email },
+      body: { order_id: orderId },
     });
     if (ce || !data?.id) {
+      let reason = '';
+      try {
+        reason = (await (ce as { context?: Response } | null)?.context?.json())?.error ?? '';
+      } catch {
+        /* ignore */
+      }
       setPlacing(false);
-      setError('Could not start payment. Please try again, or contact us.');
+      setError(`${reason || 'Could not start payment.'} Your order is saved — please try again, or contact us.`);
       return;
     }
     const rzp = new window.Razorpay({

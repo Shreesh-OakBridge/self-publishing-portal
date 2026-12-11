@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
 import { resolveServiceIcon } from '../lib/serviceIcons';
@@ -36,6 +36,11 @@ export default function GetStarted() {
   const statusRef = useRef<HTMLDivElement>(null);
   const missing = [!language && 'your book’s language', !status && 'how ready your script is'].filter(Boolean) as string[];
   const langErr = tried && !language;
+  // Lets the floating WhatsApp button move up above the sticky Continue bar on phones.
+  useEffect(() => {
+    document.body.classList.add('has-sticky-cta');
+    return () => document.body.classList.remove('has-sticky-cta');
+  }, []);
   const statusErr = tried && !status;
 
   const proceed = () => {
@@ -199,29 +204,33 @@ export default function GetStarted() {
           )}
         </div>
 
-        {/* CTA */}
-        <div className="text-center">
-          <p className={`text-sm font-semibold mb-3 ${ready ? 'text-green-700' : 'text-gray-600'}`}>
-            {ready ? '✓ All required answers done' : `${2 - missing.length} of 2 required answers done`}
-          </p>
-          <button
-            onClick={proceed}
-            aria-describedby="gs-missing"
-            className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-600 to-amber-800 text-white px-10 py-4 rounded-full text-lg font-semibold hover:from-amber-700 hover:to-amber-900 transition-all"
-          >
-            {g.ctaLabel}
-            <ArrowRight className="w-5 h-5" />
-          </button>
+        {/* CTA — on phones/tablets it floats above the bottom nav so Continue is
+            always in reach; on desktop it sits in place below the questions. */}
+        <div className="sticky bottom-16 md:bottom-0 lg:static z-30 -mx-4 px-4 py-3 lg:mx-0 lg:px-0 lg:py-0 bg-white/95 backdrop-blur border-t border-gray-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] lg:bg-transparent lg:backdrop-blur-none lg:border-0 lg:shadow-none">
+          <div className="flex items-center justify-between gap-3 lg:flex-col lg:justify-center lg:gap-0 lg:text-center">
+            <p className={`text-sm font-semibold lg:mb-3 ${ready ? 'text-green-700' : 'text-gray-600'}`}>
+              {ready ? '✓ All set' : `${2 - missing.length} of 2 answered`}
+              <span className="hidden lg:inline">{ready ? ' — all required answers done' : ' required answers done'}</span>
+            </p>
+            <button
+              onClick={proceed}
+              aria-describedby="gs-missing"
+              className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-600 to-amber-800 text-white px-6 py-3 lg:px-10 lg:py-4 rounded-full text-base lg:text-lg font-semibold hover:from-amber-700 hover:to-amber-900 transition-all flex-shrink-0"
+            >
+              {g.ctaLabel}
+              <ArrowRight className="w-5 h-5" />
+            </button>
+          </div>
           {!ready ? (
             <p
               id="gs-missing"
               role={tried ? 'alert' : undefined}
-              className={`text-sm mt-3 ${tried ? 'text-red-700 font-semibold' : 'text-gray-500'}`}
+              className={`text-xs lg:text-sm mt-2 lg:mt-3 lg:text-center ${tried ? 'text-red-700 font-semibold' : 'text-gray-500'}`}
             >
               Still needed: {missing.join(' and ')}.
             </p>
           ) : (
-            <p className="text-sm text-gray-500 mt-3">
+            <p className="hidden lg:block text-sm text-gray-500 mt-3 text-center">
               No account needed to look — you can explore the plans right away.
             </p>
           )}

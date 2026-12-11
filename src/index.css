@@ -11,6 +11,12 @@ body {
   color: #292524;
 }
 
+/* Pages with a sticky bottom CTA (e.g. Get Started): lift the floating
+   WhatsApp button above it on phones/tablets. */
+@media (max-width: 1023px) {
+  body.has-sticky-cta .wa-float { bottom: 11rem; }
+}
+
 /* Hide horizontal scrollbars on mobile carousels (still scrollable/swipeable) */
 .scrollbar-hide {
   -ms-overflow-style: none;
