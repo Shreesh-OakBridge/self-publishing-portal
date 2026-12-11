@@ -1,5 +1,7 @@
-import { useMemo, useState, useEffect } from 'react';
-import { Save, RotateCcw, Plus, Trash2, CheckCircle, AlertCircle } from 'lucide-react';
+import { useMemo, useState, useEffect, useRef } from 'react';
+import { reconcileLayout, homeSectionLabel, HOME_SECTION_CONTENT, HOME_SECTION_ELSEWHERE, moveItem } from '../lib/homeLayout';
+import type { HomeLayoutSection } from '../content/defaults';
+import { Save, RotateCcw, Plus, Trash2, CheckCircle, AlertCircle, GripVertical, ArrowUp, ArrowDown, Eye, EyeOff, LayoutTemplate } from 'lucide-react';
 import { supabaseAdmin as supabase } from '../lib/supabaseAdmin';
 import { useContent } from '../content/ContentProvider';
 import { defaultContent, SiteContent } from '../content/defaults';
@@ -164,6 +166,43 @@ function backfillShape(value: Json, template: Json): Json {
   return value ?? template;
 }
 
+// Drag grip + move up/down for one list item.
+function ItemHandle({
+  onDragStart,
+  onUp,
+  onDown,
+  className = '',
+}: {
+  onDragStart: () => void;
+  onUp?: () => void;
+  onDown?: () => void;
+  className?: string;
+}) {
+  const btn = 'p-0.5 rounded text-gray-400 hover:text-amber-700 hover:bg-amber-50 disabled:opacity-25 disabled:hover:bg-transparent';
+  return (
+    <span className={`inline-flex items-center gap-0.5 normal-case ${className}`}>
+      <span
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = 'move';
+          onDragStart();
+        }}
+        className="cursor-grab active:cursor-grabbing p-0.5 text-gray-400 hover:text-amber-700"
+        title="Drag to reorder"
+        aria-hidden="true"
+      >
+        <GripVertical className="w-4 h-4" />
+      </span>
+      <button type="button" onClick={onUp} disabled={!onUp} className={btn} aria-label="Move up">
+        <ArrowUp className="w-3.5 h-3.5" />
+      </button>
+      <button type="button" onClick={onDown} disabled={!onDown} className={btn} aria-label="Move down">
+        <ArrowDown className="w-3.5 h-3.5" />
+      </button>
+    </span>
+  );
+}
+
 function Field({
   label,
   value,
@@ -176,6 +215,9 @@ function Field({
   // Matching default value — used as the template when adding to a list.
   shape?: Json;
 }) {
+  // Which list item is being dragged (lists only; harmless elsewhere).
+  const dragFrom = useRef<number | null>(null);
+
   // Boolean -> checkbox
   if (typeof value === 'boolean') {
     return (
@@ -240,6 +282,7 @@ function Field({
       onChange([...items, blankFromTemplate(template)]);
     };
     const removeItem = (i: number) => onChange(items.filter((_, idx) => idx !== i));
+    const reorder = (from: number, to: number) => onChange(moveItem(items, from, to));
     const updateItem = (i: number, v: Json) =>
       onChange(items.map((item, idx) => (idx === i ? v : item)));
 
@@ -262,6 +305,14 @@ function Field({
           {items.map((item, i) => (
             <div
               key={i}
+              onDragOver={(e) => {
+                if (dragFrom.current !== null) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                e.stopPropagation();
+                if (dragFrom.current !== null) reorder(dragFrom.current, i);
+                dragFrom.current = null;
+              }}
               className={
                 itemsAreStrings
                   ? 'flex items-start gap-2'
@@ -270,6 +321,12 @@ function Field({
             >
               {itemsAreStrings ? (
                 <>
+                  <ItemHandle
+                    onDragStart={() => (dragFrom.current = i)}
+                    onUp={i > 0 ? () => reorder(i, i - 1) : undefined}
+                    onDown={i < items.length - 1 ? () => reorder(i, i + 1) : undefined}
+                    className="mt-5"
+                  />
                   <div className="flex-1">
                     <Field label={`${i + 1}`} value={item} onChange={(v) => updateItem(i, v)} />
                   </div>
@@ -285,7 +342,12 @@ function Field({
               ) : (
                 <>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-gray-400 uppercase">
+                    <span className="flex items-center gap-1 text-xs font-bold text-gray-400 uppercase">
+                      <ItemHandle
+                        onDragStart={() => (dragFrom.current = i)}
+                        onUp={i > 0 ? () => reorder(i, i - 1) : undefined}
+                        onDown={i < items.length - 1 ? () => reorder(i, i + 1) : undefined}
+                      />
                       {label.replace(/s$/, '')} {i + 1}
                     </span>
                     <button
@@ -386,6 +448,45 @@ export default function ContentEditor() {
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
+  // ── Homepage order: drag the sections in the sidebar ───────────────────
+  const [home, setHome] = useState<HomeLayoutSection[]>(() => reconcileLayout(content.homeLayout.sections));
+  const [homeDirty, setHomeDirty] = useState(false);
+  const [applyMembers, setApplyMembers] = useState(true);
+  const [homeSaving, setHomeSaving] = useState(false);
+  const [homeMsg, setHomeMsg] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+  const homeDrag = useRef<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+  const changeHome = (next: HomeLayoutSection[]) => {
+    setHome(next);
+    setHomeDirty(true);
+    setHomeMsg(null);
+  };
+  const saveHome = async () => {
+    setHomeSaving(true);
+    // Members keep their own show/hide choices; only the order is copied.
+    const members = reconcileLayout(
+      content.homeLayout.loggedInSections?.length ? content.homeLayout.loggedInSections : content.homeLayout.sections,
+    );
+    const loggedInSections = applyMembers
+      ? home.map((h) => ({ key: h.key, enabled: members.find((m) => m.key === h.key)?.enabled ?? h.enabled }))
+      : members;
+    const { error } = await supabase.from('site_content').upsert({
+      key: 'homeLayout',
+      value: { sections: home, loggedInSections },
+      updated_at: new Date().toISOString(),
+    });
+    setHomeSaving(false);
+    if (error) {
+      console.error(error);
+      setHomeMsg({ type: 'err', msg: 'Could not save the order.' });
+    } else {
+      setHomeDirty(false);
+      setHomeMsg({ type: 'ok', msg: 'Homepage order saved — refresh the site to see it.' });
+    }
+  };
+  const homeContentKeys = new Set(Object.values(HOME_SECTION_CONTENT).filter(Boolean) as string[]);
+  const otherSections = sections.filter((k) => !homeContentKeys.has(k as string));
+
   const draft = drafts[active];
 
   // Sub-tab handling for sectioned editors (e.g. Static Pages).
@@ -430,22 +531,126 @@ export default function ContentEditor() {
   };
 
   return (
-    <div className="grid md:grid-cols-[200px_1fr] gap-6">
-      <nav className="space-y-1">
-        {sections.map((s) => (
-          <button
-            key={s}
-            onClick={() => {
-              setActive(s);
-              setStatus(null);
-            }}
-            className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-              active === s ? 'bg-amber-600 text-white' : 'text-gray-700 hover:bg-amber-50'
-            }`}
-          >
-            {SECTION_LABELS[s] ?? humanize(s)}
-          </button>
-        ))}
+    <div className="grid md:grid-cols-[260px_1fr] gap-6">
+      <nav className="space-y-4">
+        {/* Homepage sections in their live order — drag to rearrange. */}
+        <div>
+          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400 mb-2">
+            <LayoutTemplate className="w-3.5 h-3.5" /> Homepage — drag to reorder
+          </p>
+          <ul className="space-y-1">
+            {home.map((h, i) => {
+              const key = HOME_SECTION_CONTENT[h.key] ?? null;
+              const elsewhere = HOME_SECTION_ELSEWHERE[h.key];
+              const isActive = !!key && active === key;
+              return (
+                <li
+                  key={h.key}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'move';
+                    homeDrag.current = i;
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragOver(i);
+                  }}
+                  onDragLeave={() => setDragOver((d) => (d === i ? null : d))}
+                  onDrop={() => {
+                    if (homeDrag.current !== null) changeHome(moveItem(home, homeDrag.current, i));
+                    homeDrag.current = null;
+                    setDragOver(null);
+                  }}
+                  onDragEnd={() => {
+                    homeDrag.current = null;
+                    setDragOver(null);
+                  }}
+                  className={`group flex items-center gap-1 rounded-lg border text-sm transition-colors ${
+                    dragOver === i ? 'border-amber-400 bg-amber-50' : isActive ? 'border-amber-600 bg-amber-600 text-white' : 'border-transparent hover:bg-amber-50'
+                  } ${h.enabled ? '' : 'opacity-50'}`}
+                >
+                  <span className={`cursor-grab active:cursor-grabbing pl-1.5 py-2 ${isActive ? 'text-white/70' : 'text-gray-300 group-hover:text-gray-500'}`} title="Drag to reorder">
+                    <GripVertical className="w-4 h-4" />
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!key) return;
+                      setActive(key as keyof SiteContent);
+                      setStatus(null);
+                    }}
+                    title={key ? 'Edit this section’s content' : elsewhere ? `Edited in ${elsewhere}` : ''}
+                    className={`flex-1 min-w-0 text-left py-2 font-medium truncate ${key ? '' : 'cursor-default'} ${
+                      isActive ? 'text-white' : 'text-gray-700'
+                    }`}
+                  >
+                    {homeSectionLabel(h.key).replace(/\s*\(.*\)\s*$/, '')}
+                    {!key && elsewhere && <span className={`block text-[10px] ${isActive ? 'text-white/80' : 'text-gray-400'}`}>{elsewhere}</span>}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => changeHome(home.map((x, idx) => (idx === i ? { ...x, enabled: !x.enabled } : x)))}
+                    className={`p-1.5 rounded ${isActive ? 'text-white hover:bg-white/10' : 'text-gray-400 hover:text-amber-700'}`}
+                    title={h.enabled ? 'Shown — click to hide on the homepage' : 'Hidden — click to show on the homepage'}
+                    aria-label={h.enabled ? 'Hide section' : 'Show section'}
+                  >
+                    {h.enabled ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {homeDirty && (
+            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 space-y-2">
+              <label className="flex items-start gap-1.5 text-xs text-gray-700">
+                <input type="checkbox" checked={applyMembers} onChange={(e) => setApplyMembers(e.target.checked)} className="mt-0.5 accent-amber-600" />
+                Same order for logged-in members
+              </label>
+              <div className="flex gap-2">
+                <button
+                  onClick={saveHome}
+                  disabled={homeSaving}
+                  className="flex-1 px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 disabled:opacity-50"
+                >
+                  {homeSaving ? 'Saving…' : 'Save order'}
+                </button>
+                <button
+                  onClick={() => {
+                    setHome(reconcileLayout(content.homeLayout.sections));
+                    setHomeDirty(false);
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-gray-300 text-gray-600 text-xs hover:bg-white"
+                >
+                  Undo
+                </button>
+              </div>
+            </div>
+          )}
+          {homeMsg && (
+            <p className={`mt-2 text-xs ${homeMsg.type === 'ok' ? 'text-green-700' : 'text-red-600'}`}>{homeMsg.msg}</p>
+          )}
+        </div>
+
+        {/* Everything else (pages, footer, branding…) */}
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide text-gray-400 mb-2">Other content</p>
+          <div className="space-y-1">
+            {otherSections.map((s) => (
+              <button
+                key={s}
+                onClick={() => {
+                  setActive(s);
+                  setStatus(null);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  active === s ? 'bg-amber-600 text-white' : 'text-gray-700 hover:bg-amber-50'
+                }`}
+              >
+                {SECTION_LABELS[s] ?? humanize(s)}
+              </button>
+            ))}
+          </div>
+        </div>
       </nav>
 
       <div className="bg-white rounded-2xl border p-6">

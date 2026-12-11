@@ -12,26 +12,11 @@ import {
 } from 'lucide-react';
 import { supabaseAdmin as supabase } from '../lib/supabaseAdmin';
 import { useContent } from '../content/ContentProvider';
-import { defaultContent, HOME_SECTIONS, HomeLayoutSection } from '../content/defaults';
+import { defaultContent, HomeLayoutSection } from '../content/defaults';
+import { reconcileLayout, homeSectionLabel } from '../lib/homeLayout';
 
-const labelFor = (key: string) => HOME_SECTIONS.find((s) => s.key === key)?.label ?? key;
-
-// Merge a saved order with the known section list: keep saved order, drop
-// unknown keys, append any known sections that aren't in the saved order.
-function reconcile(saved: HomeLayoutSection[]): HomeLayoutSection[] {
-  const seen = new Set<string>();
-  const list: HomeLayoutSection[] = [];
-  for (const s of saved) {
-    if (HOME_SECTIONS.some((h) => h.key === s.key) && !seen.has(s.key)) {
-      list.push({ key: s.key, enabled: s.enabled !== false });
-      seen.add(s.key);
-    }
-  }
-  for (const h of HOME_SECTIONS) {
-    if (!seen.has(h.key)) list.push({ key: h.key, enabled: true });
-  }
-  return list;
-}
+const labelFor = homeSectionLabel;
+const reconcile = reconcileLayout;
 
 type View = 'guest' | 'member';
 
