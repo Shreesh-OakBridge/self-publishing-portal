@@ -151,6 +151,8 @@ export interface ManuscriptSectionContent {
   assessText: string;
   assessCta: string;
   assessSuccess: string;
+  // Shown wherever a manuscript or sample chapter is submitted.
+  contentPolicy: string;
 }
 
 export interface RoyaltyCalcContent {
@@ -1289,6 +1291,8 @@ export const defaultContent: SiteContent = {
     assessCta: 'Send for free assessment',
     assessSuccess:
       'Thank you — we have your sample chapter. Our editorial team will review it and get back to you within 3 working days.',
+    contentPolicy:
+      'Content policy: manuscripts containing abusive language, profanity, sexually explicit remarks, content against any religion, or content defaming India or any other country will be thoroughly critiqued during our editorial review and may be declined.',
   },
   royaltyCalc: {
     heading: 'Estimate Your Royalties',

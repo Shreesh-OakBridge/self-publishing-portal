@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BookOpen, AlertCircle, CheckCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { go, withBase } from '../lib/basePath';
+import { passwordProblem } from '../lib/password';
 
 // Landing page for the password-reset email link. supabase-js parses the
 // recovery token from the URL and establishes a temporary session; the user
@@ -29,8 +30,9 @@ export default function ResetPassword() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    const problem = passwordProblem(password);
+    if (problem) {
+      setError(problem);
       return;
     }
     if (password !== confirm) {

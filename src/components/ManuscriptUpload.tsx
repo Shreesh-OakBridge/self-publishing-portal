@@ -1,7 +1,8 @@
 import { useEffect, useState, Fragment } from 'react';
-import { FileText, UploadCloud, Loader2, CheckCircle, AlertCircle, ChevronDown, Link as LinkIcon, ArrowLeft } from 'lucide-react';
+import { FileText, UploadCloud, ShieldAlert, Loader2, CheckCircle, AlertCircle, ChevronDown, Link as LinkIcon, ArrowLeft } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
+import { useContent } from '../content/ContentProvider';
 import EditorialReview from './EditorialReview';
 
 const BUCKET = 'manuscripts';
@@ -44,6 +45,7 @@ const fmt = (d: string) =>
 
 export default function ManuscriptUpload({ hideHeading = false }: { hideHeading?: boolean }) {
   const { user } = useAuth();
+  const { contentPolicy } = useContent().manuscript;
   const [items, setItems] = useState<Manuscript[]>([]);
   const [title, setTitle] = useState('');
   const [genre, setGenre] = useState('');
@@ -358,6 +360,11 @@ export default function ManuscriptUpload({ hideHeading = false }: { hideHeading?
             approximate word count — it helps us quote accurately.
           </p>
         </div>
+
+        <p className="flex items-start gap-2 text-xs text-gray-600 bg-amber-50 border border-amber-100 rounded-xl p-3">
+          <ShieldAlert className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
+          <span>{contentPolicy}</span>
+        </p>
 
         <button
           type="submit"

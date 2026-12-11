@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BookOpen, AlertCircle, CheckCircle, ArrowLeft, MessageSquareText } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { logActivity } from '../lib/activity';
 import { track } from '../lib/track';
 import { withBase } from '../lib/basePath';
 import { recordReferralIfAny } from '../lib/referral';
+import { passwordProblem } from '../lib/password';
+import Turnstile, { type TurnstileHandle, turnstileEnabled } from './Turnstile';
 
 type Mode = 'login' | 'signup' | 'forgot';
 // Which channel verifies a new signup. Phone (SMS OTP) is the default/primary
@@ -32,6 +34,10 @@ const normalizePhone = (raw: string): string => {
 };
 const isValidPhone = (p: string) => /^\+\d{8,15}$/.test(p);
 
+// Bot / brute-force guards (client side; Supabase also rate-limits server side).
+const MIN_FILL_MS = 2500; // humans don't complete the signup form in under ~2.5s
+const MAX_FAILED_LOGINS = 5; // then a cooldown that grows with each further failure
+
 export default function AuthForm({ onAuthenticated, initialMode = 'login', oauthRedirectPath = '/' }: AuthFormProps) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [firstName, setFirstName] = useState('');
@@ -46,6 +52,30 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [oauthBusy, setOauthBusy] = useState(false);
+  const [captcha, setCaptcha] = useState('');
+  const captchaRef = useRef<TurnstileHandle>(null);
+  const [hp, setHp] = useState(''); // honeypot — real people never see or fill it
+  const openedAt = useRef(Date.now());
+  const [failedLogins, setFailedLogins] = useState(0);
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const [, setTick] = useState(0);
+  const lockLeft = Math.max(0, Math.ceil((lockedUntil - Date.now()) / 1000));
+
+  useEffect(() => {
+    if (lockLeft <= 0) return;
+    const t = setTimeout(() => setTick((n) => n + 1), 1000);
+    return () => clearTimeout(t);
+  }, [lockLeft]);
+
+  // Turnstile tokens are single-use; get a fresh one after every attempt.
+  const resetCaptcha = () => captchaRef.current?.reset();
+  const captchaMissing = () => {
+    if (turnstileEnabled && !captcha) {
+      setError('Please wait a moment for the security check to finish, then try again.');
+      return true;
+    }
+    return false;
+  };
 
   // Full reset back to a fresh signup form (used by "change number" and mode switches).
   const resetSignupFlow = () => {
@@ -108,17 +138,22 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
   };
 
   const resendPhoneOtp = async () => {
-    setBusy(true);
     setError('');
     setInfo('');
+    if (captchaMissing()) return;
+    setBusy(true);
     try {
       const normalized = normalizePhone(phone);
-      const { error: resendError } = await supabase.auth.signInWithOtp({ phone: normalized });
+      const { error: resendError } = await supabase.auth.signInWithOtp({
+        phone: normalized,
+        options: { captchaToken: captcha || undefined },
+      });
       if (resendError) throw resendError;
       setInfo(`Sent a new code to ${normalized}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not resend the code. Please try again shortly.');
     } finally {
+      resetCaptcha();
       setBusy(false);
     }
   };
@@ -134,16 +169,19 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
         setError('Please enter your email address.');
         return;
       }
+      if (captchaMissing()) return;
       setBusy(true);
       try {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: `${window.location.origin}${withBase('/reset-password')}`,
+          captchaToken: captcha || undefined,
         });
         if (resetError) throw resetError;
         setInfo('If an account exists for that email, a password reset link is on its way.');
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Could not send the reset email.');
       } finally {
+        resetCaptcha();
         setBusy(false);
       }
       return;
@@ -172,10 +210,34 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
       }
     }
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
-      return;
+    if (mode === 'signup') {
+      // Bot traps: hidden field filled, or the form "completed" impossibly fast.
+      if (hp.trim()) {
+        setInfo('Thanks! Please check your messages to continue.');
+        return;
+      }
+      if (Date.now() - openedAt.current < MIN_FILL_MS) {
+        setError('That was quick! Please check your details and press the button again.');
+        return;
+      }
+      const problem = passwordProblem(password);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+    } else {
+      if (!password) {
+        setError('Please enter your password.');
+        return;
+      }
+      if (lockLeft > 0) {
+        setError(`Too many failed attempts. Please wait ${lockLeft}s, or reset your password.`);
+        return;
+      }
     }
+
+    if (captchaMissing()) return;
+    const captchaToken = captcha || undefined;
 
     setBusy(true);
     try {
@@ -198,6 +260,7 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
             phone: normalized,
             password,
             options: {
+              captchaToken,
               data: {
                 first_name: firstName.trim(),
                 last_name: lastName.trim(),
@@ -218,6 +281,7 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
             email,
             password,
             options: {
+              captchaToken,
               data: {
                 first_name: firstName.trim(),
                 last_name: lastName.trim(),
@@ -244,8 +308,22 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
           }
         }
       } else {
-        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-        if (signInError) throw signInError;
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+          options: { captchaToken },
+        });
+        if (signInError) {
+          const fails = failedLogins + 1;
+          setFailedLogins(fails);
+          if (fails >= MAX_FAILED_LOGINS) {
+            // 30s, 60s, 120s … capped at 15 minutes
+            const secs = Math.min(900, 30 * 2 ** (fails - MAX_FAILED_LOGINS));
+            setLockedUntil(Date.now() + secs * 1000);
+          }
+          throw signInError;
+        }
+        setFailedLogins(0);
         await logActivity('auth.login');
         track('login', { method: 'email' });
         onAuthenticated();
@@ -253,6 +331,7 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.');
     } finally {
+      resetCaptcha();
       setBusy(false);
     }
   };
@@ -446,8 +525,24 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
                 required
                 className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none transition-all"
                 placeholder="••••••••"
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
               />
+              {mode === 'signup' && (
+                <p className="text-xs text-gray-500 mt-1">At least 8 characters, with letters and numbers.</p>
+              )}
             </div>
+          )}
+          {mode === 'signup' && (
+            <input
+              type="text"
+              name="company_website"
+              tabIndex={-1}
+              autoComplete="off"
+              value={hp}
+              onChange={(e) => setHp(e.target.value)}
+              className="hidden"
+              aria-hidden="true"
+            />
           )}
         </>
       )}
@@ -474,13 +569,17 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
         </p>
       )}
 
+      <Turnstile ref={captchaRef} onToken={setCaptcha} className="flex justify-center mb-3" />
+
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || (mode === 'login' && lockLeft > 0)}
         className="w-full bg-gradient-to-r from-amber-600 to-amber-800 text-white py-3 rounded-xl font-semibold hover:from-amber-700 hover:to-amber-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
       >
         {busy
           ? 'Please wait…'
+          : mode === 'login' && lockLeft > 0
+          ? `Try again in ${lockLeft}s`
           : mode === 'login'
           ? 'Log In'
           : mode === 'signup'
