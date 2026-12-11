@@ -14,6 +14,9 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+// Where customers' replies go (the company inbox).
+const SUPPORT_EMAIL = Deno.env.get('SUPPORT_EMAIL') ?? 'info@cursivepublishing.com';
+
 const SITE = 'https://cursivepublishing.com';
 
 interface Manuscript {
@@ -52,7 +55,7 @@ async function sendEmail(opts: {
 Deno.serve(async (req: Request) => {
   try {
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
-    const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@oakbridge.in';
+    const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@cursivepublishing.com';
     const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') ?? 'orders@oakbridge.in';
     const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET');
     // Trim both sides — a stray space/newline on the pasted header value is the
@@ -110,6 +113,7 @@ Deno.serve(async (req: Request) => {
         apiKey: RESEND_API_KEY,
         from: `Cursive <${NOTIFY_FROM}>`,
         to: authorEmail,
+        replyTo: SUPPORT_EMAIL,
         subject: 'We’ve received your manuscript',
         html,
       });

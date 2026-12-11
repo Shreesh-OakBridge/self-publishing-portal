@@ -7,11 +7,14 @@
 //
 // Required secrets (supabase secrets set KEY=value):
 //   RESEND_API_KEY   - API key from https://resend.com
-//   NOTIFY_TO        - team inbox (e.g. info@oakbridge.in)
+//   NOTIFY_TO        - team inbox (e.g. info@cursivepublishing.com)
 //   NOTIFY_FROM      - verified sender (e.g. orders@oakbridge.in)
 //   WEBHOOK_SECRET   - shared secret matching the webhook header (recommended)
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { buildInvoicePdf, computeTax, invoiceFileName, type InvoiceOrder } from '../_shared/invoice.ts';
+
+// Where customers' replies go (the company inbox).
+const SUPPORT_EMAIL = Deno.env.get('SUPPORT_EMAIL') ?? 'info@cursivepublishing.com';
 
 interface Order extends InvoiceOrder {
   id?: string;
@@ -153,6 +156,7 @@ async function sendCustomerInvoice(order: Order, apiKey: string, from: string, r
     apiKey,
     from: `Cursive <${from}>`,
     to: order.email,
+    replyTo: SUPPORT_EMAIL,
     subject: resend
       ? `Your Cursive tax invoice ${order.invoice_number ?? ''}`.trim()
       : 'Your Cursive order is confirmed — invoice attached',
@@ -203,7 +207,7 @@ Deno.serve(async (req: Request) => {
     if (payload?.action) return await handleInvoiceAction(req, payload);
 
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
-    const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@oakbridge.in';
+    const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@cursivepublishing.com';
     const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') ?? 'orders@oakbridge.in';
     const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET');
 

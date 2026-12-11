@@ -6,7 +6,7 @@
 //
 // Required secrets (set via: supabase secrets set KEY=value):
 //   RESEND_API_KEY   - API key from https://resend.com
-//   NOTIFY_TO        - recipient address (e.g. info@oakbridge.in)
+//   NOTIFY_TO        - recipient address (e.g. info@cursivepublishing.com)
 //   NOTIFY_FROM      - verified sender (e.g. leads@oakbridge.in)
 //
 // Resend's free tier covers low volume. Any transactional email provider with
@@ -39,7 +39,7 @@ const esc = (s: unknown) =>
 Deno.serve(async (req: Request) => {
   try {
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
-    const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@oakbridge.in';
+    const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@cursivepublishing.com';
     const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') ?? 'leads@oakbridge.in';
     const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET');
 
@@ -87,7 +87,7 @@ Deno.serve(async (req: Request) => {
       <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
         <h2 style="color:#b45309">New publishing lead</h2>
         <table style="border-collapse:collapse;width:100%">${rows}</table>
-        <p style="color:#888;font-size:12px;margin-top:16px">Submitted via oakbridge.in</p>
+        <p style="color:#888;font-size:12px;margin-top:16px">Submitted via cursivepublishing.com</p>
       </div>`;
 
     const res = await fetch('https://api.resend.com/emails', {

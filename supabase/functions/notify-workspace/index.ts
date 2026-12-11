@@ -11,6 +11,9 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+// Where customers' replies go (the company inbox).
+const SUPPORT_EMAIL = Deno.env.get('SUPPORT_EMAIL') ?? 'info@cursivepublishing.com';
+
 const SITE = 'https://cursivepublishing.com';
 
 interface Payload {
@@ -45,7 +48,7 @@ const wrap = (title: string, bodyHtml: string, ctaUrl: string, ctaLabel: string)
 Deno.serve(async (req: Request) => {
   try {
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
-    const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@oakbridge.in';
+    const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@cursivepublishing.com';
     const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') ?? 'orders@oakbridge.in';
     const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET');
     if (WEBHOOK_SECRET && req.headers.get('x-webhook-secret') !== WEBHOOK_SECRET) {
@@ -77,7 +80,7 @@ Deno.serve(async (req: Request) => {
       const body = `<p style="color:#333">${esc(rec.body)}</p>`;
       if (role === 'team' && authorEmail) {
         const r = await sendEmail({
-          apiKey: RESEND_API_KEY, from: `Cursive <${NOTIFY_FROM}>`, to: authorEmail,
+          apiKey: RESEND_API_KEY, from: `Cursive <${NOTIFY_FROM}>`, to: authorEmail, replyTo: SUPPORT_EMAIL,
           subject: 'New message about your Cursive project',
           html: wrap(`A message from the Cursive team`, body, authorLink, 'Open your project'),
         });
@@ -93,7 +96,7 @@ Deno.serve(async (req: Request) => {
     } else if (payload.table === 'project_proofs') {
       if (payload.type === 'INSERT' && authorEmail) {
         const r = await sendEmail({
-          apiKey: RESEND_API_KEY, from: `Cursive <${NOTIFY_FROM}>`, to: authorEmail,
+          apiKey: RESEND_API_KEY, from: `Cursive <${NOTIFY_FROM}>`, to: authorEmail, replyTo: SUPPORT_EMAIL,
           subject: 'A new proof is ready for your review',
           html: wrap(
             'A new proof is ready',

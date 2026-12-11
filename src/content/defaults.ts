@@ -1736,7 +1736,7 @@ export const defaultContent: SiteContent = {
   footer: {
     tagline:
       'Transforming manuscripts into professionally published books with 30+ years of industry expertise.',
-    email: 'info@oakbridge.in',
+    email: 'info@cursivepublishing.com',
     // Real details as defaults, so no page ever renders a placeholder (even
     // for the split second before saved content loads, or for crawlers).
     phone: '+91 8800337299',

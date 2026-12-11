@@ -7,9 +7,12 @@
 //
 // Required secrets (supabase secrets set KEY=value):
 //   RESEND_API_KEY   - API key from https://resend.com
-//   NOTIFY_TO        - team inbox (e.g. info@oakbridge.in)
+//   NOTIFY_TO        - team inbox (e.g. info@cursivepublishing.com)
 //   NOTIFY_FROM      - verified sender (e.g. quotes@oakbridge.in)
 //   WEBHOOK_SECRET   - shared secret matching the webhook header (recommended)
+
+// Where customers' replies go (the company inbox).
+const SUPPORT_EMAIL = Deno.env.get('SUPPORT_EMAIL') ?? 'info@cursivepublishing.com';
 
 interface Quote {
   id?: string;
@@ -88,7 +91,7 @@ async function sendEmail(opts: {
 Deno.serve(async (req: Request) => {
   try {
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
-    const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@oakbridge.in';
+    const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@cursivepublishing.com';
     const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') ?? 'quotes@oakbridge.in';
     const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET');
 
@@ -124,6 +127,7 @@ Deno.serve(async (req: Request) => {
         apiKey: RESEND_API_KEY,
         from: `Cursive <${NOTIFY_FROM}>`,
         to: quote.email,
+        replyTo: SUPPORT_EMAIL,
         subject: 'Your Cursive quote request',
         html,
       });

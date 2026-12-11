@@ -31,7 +31,7 @@ export default class ErrorBoundary extends Component<Props, State> {
             <h1 className="text-2xl font-bold text-gray-900 mb-3">Something went wrong</h1>
             <p className="text-gray-600 mb-6">
               An unexpected error occurred. Please reload the page — if it keeps happening, contact
-              us at info@oakbridge.in.
+              us at info@cursivepublishing.com.
             </p>
             <button
               onClick={() => window.location.reload()}
