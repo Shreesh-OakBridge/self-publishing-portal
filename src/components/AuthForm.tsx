@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, AlertCircle, CheckCircle, ArrowLeft, MailCheck } from 'lucide-react';
+import { BookOpen, AlertCircle, CheckCircle, ArrowLeft, MailCheck, UserPlus, LogIn } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { logActivity } from '../lib/activity';
 import { track } from '../lib/track';
@@ -514,42 +514,64 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
           : 'Send reset link'}
       </button>
 
-      {!(mode === 'signup' && signupStage === 'otp') && (
-        <p className="text-center text-sm text-gray-600 mt-6">
-          {mode === 'forgot' ? (
-            <>
-              Remembered your password?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('login');
-                  setError('');
-                  setInfo('');
-                }}
-                className="text-amber-700 font-semibold hover:underline"
-              >
-                Back to log in
-              </button>
-            </>
-          ) : (
-            <>
-              {mode === 'login' ? "Don't have an account?" : 'Already have an account?'}{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setMode(mode === 'login' ? 'signup' : 'login');
-                  resetSignupFlow();
-                  setError('');
-                  setInfo('');
-                }}
-                className="text-amber-700 font-semibold hover:underline"
-              >
-                {mode === 'login' ? 'Sign up' : 'Log in'}
-              </button>
-            </>
-          )}
-        </p>
-      )}
+      {!(mode === 'signup' && signupStage === 'otp') &&
+        (mode === 'forgot' ? (
+          <p className="text-center text-sm text-gray-600 mt-6">
+            Remembered your password?{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError('');
+                setInfo('');
+              }}
+              className="text-amber-700 font-semibold hover:underline"
+            >
+              Back to log in
+            </button>
+          </p>
+        ) : (
+          // Prominent switch between log in and sign up — most visitors are new
+          // to the site and won't have an account yet.
+          <div
+            className={`mt-6 rounded-2xl border-2 p-5 text-center ${
+              mode === 'login' ? 'border-amber-300 bg-amber-50' : 'border-gray-200 bg-gray-50'
+            }`}
+          >
+            <p className="text-lg font-bold text-gray-900">
+              {mode === 'login' ? 'New to Cursive?' : 'Already have an account?'}
+            </p>
+            <p className="text-sm text-gray-600 mt-1 mb-4">
+              {mode === 'login'
+                ? 'Create your free author account in under a minute — just your name, email and a password.'
+                : 'Log in with your email and password, or continue with Google.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setMode(mode === 'login' ? 'signup' : 'login');
+                resetSignupFlow();
+                setError('');
+                setInfo('');
+              }}
+              className={`w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-base font-bold transition-colors ${
+                mode === 'login'
+                  ? 'border-2 border-amber-600 bg-white text-amber-700 hover:bg-amber-600 hover:text-white'
+                  : 'border-2 border-gray-300 bg-white text-gray-800 hover:bg-gray-100'
+              }`}
+            >
+              {mode === 'login' ? (
+                <>
+                  <UserPlus className="w-5 h-5" /> Create a free account
+                </>
+              ) : (
+                <>
+                  <LogIn className="w-5 h-5" /> Log in instead
+                </>
+              )}
+            </button>
+          </div>
+        ))}
     </form>
   );
 }
