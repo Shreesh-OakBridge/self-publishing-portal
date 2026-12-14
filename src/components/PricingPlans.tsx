@@ -5,6 +5,7 @@ import type { PricingPlan } from '../content/defaults';
 import { useAuth } from '../lib/auth';
 import { go } from '../lib/basePath';
 import { track } from '../lib/track';
+import { hideAddOnPrice } from '../lib/addonPrice';
 import AuthModal from './AuthModal';
 import TalkToUsModal from './TalkToUsModal';
 import { PlanComparison, PlanAddOns, PlanFaq, PlanImprints } from './PlanSections';
@@ -151,7 +152,7 @@ function PlanCard({
           {visibleFeatures.map((feature, index) => (
             <div key={index} className="flex items-start space-x-3">
               <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-              <span className="text-gray-700 text-sm">{feature}</span>
+              <span className="text-gray-700 text-sm">{hideAddOnPrice(feature)}</span>
             </div>
           ))}
 
@@ -383,7 +384,7 @@ export default function PricingPlans() {
                 {detailPlan.features.map((feature, i) => (
                   <div key={i} className="flex items-start space-x-3">
                     <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-                    <span className="text-gray-700 text-sm">{feature}</span>
+                    <span className="text-gray-700 text-sm">{hideAddOnPrice(feature)}</span>
                   </div>
                 ))}
               </div>

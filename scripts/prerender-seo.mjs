@@ -23,7 +23,7 @@ const TMP = path.join(ROOT, 'node_modules', '.cache', 'seo-prerender');
 const log = (...a) => console.log('[seo-prerender]', ...a);
 
 // ── 1. Load the TypeScript content + SEO builders ──────────────────────
-const MODULES = ['src/content/defaults.ts', 'src/lib/productionStages.ts', 'src/content/merge.ts', 'src/lib/seoCore.ts'];
+const MODULES = ['src/content/defaults.ts', 'src/lib/productionStages.ts', 'src/content/merge.ts', 'src/lib/addonPrice.ts', 'src/lib/seoCore.ts'];
 fs.rmSync(TMP, { recursive: true, force: true });
 for (const rel of MODULES) {
   const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -40,6 +40,7 @@ const imp = (rel) => import(pathToFileURL(path.join(TMP, rel)).href);
 const { defaultContent } = await imp('src/content/defaults.js');
 const { deepMerge } = await imp('src/content/merge.js');
 const seo = await imp('src/lib/seoCore.js');
+const { hideAddOnPrice: hap } = await imp('src/lib/addonPrice.js');
 const { SITE_URL, SITE_NAME, DEFAULT_IMAGE, buildSeo, siteJsonLd, pageJsonLd, indexableRoutes, plainText, isQuotePrice } = seo;
 
 // ── 2. Live content from Supabase (optional) ───────────────────────────
@@ -136,7 +137,7 @@ function plansHtml(full) {
       (p) =>
         `<h3>${esc(p.name)} — ${esc(planPrice(p))}</h3><p>${esc(p.tagline)}. Print royalty ${esc(p.royaltyRate)}% of net sales; eBook royalty 100%.${
           p.turnaroundDays ? ` Turnaround: ${esc(p.turnaroundDays)} days.` : ''
-        }</p>${full ? ul(p.features.map(esc)) : ''}`,
+        }</p>${full ? ul(p.features.map((f) => esc(hap(f)))) : ''}`,
     )
     .join('');
 }
@@ -163,7 +164,7 @@ function bodyFor(route, post) {
       for (const g of c.pricing.comparison) {
         h.push(
           `<h3>${esc(g.group)}</h3><table>${head}${g.rows
-            .map((r) => `<tr><td>${esc(r.label)}</td>${r.values.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`)
+            .map((r) => `<tr><td>${esc(r.label)}</td>${r.values.map((v) => `<td>${esc(hap(v))}</td>`).join('')}</tr>`)
             .join('')}</table>`,
         );
       }
@@ -356,13 +357,13 @@ ${SITE_NAME} is a self-publishing service and an imprint of OakBridge Publishing
 ${c.pricing.plans
   .map(
     (p) =>
-      `### ${p.name} — ${planPrice(p)}\n${p.tagline}. Print royalty ${p.royaltyRate}% of net sales, eBook royalty 100%.${p.turnaroundDays ? ` Turnaround ${p.turnaroundDays} days.` : ''}\n${p.features.map((f) => `- ${f}`).join('\n')}`,
+      `### ${p.name} — ${planPrice(p)}\n${p.tagline}. Print royalty ${p.royaltyRate}% of net sales, eBook royalty 100%.${p.turnaroundDays ? ` Turnaround ${p.turnaroundDays} days.` : ''}\n${p.features.map((f) => `- ${hap(f)}`).join('\n')}`,
   )
   .join('\n\n')}
 
 ## Plan comparison
 ${(c.pricing.comparison || [])
-  .map((g) => `### ${g.group}\n${g.rows.map((r) => `- ${r.label}: ${r.values.map((v, i) => `${c.pricing.plans[i]?.name ?? i + 1}: ${v}`).join(' | ')}`).join('\n')}`)
+  .map((g) => `### ${g.group}\n${g.rows.map((r) => `- ${r.label}: ${r.values.map((v, i) => `${c.pricing.plans[i]?.name ?? i + 1}: ${hap(v)}`).join(' | ')}`).join('\n')}`)
   .join('\n\n')}
 
 ## How it works

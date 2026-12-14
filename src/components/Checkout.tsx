@@ -471,14 +471,12 @@ export default function Checkout() {
     <div className="space-y-2 text-sm">
       {plan && (
         <div className="flex justify-between">
-          <span className="text-gray-600">Plan: {plan.name}</span>
-          <span className="font-semibold">{inr(planAmount)}</span>
-        </div>
-      )}
-      {cust && (
-        <div className="flex justify-between">
-          <span className="text-gray-600">Customization add-ons</span>
-          <span className="font-semibold">{inr(custAmount)}</span>
+          {/* Add-on prices aren't itemised for customers — folded into the plan line. */}
+          <span className="text-gray-600">
+            Plan: {plan.name}
+            {cust ? ' + your book customizations' : ''}
+          </span>
+          <span className="font-semibold">{inr(planAmount + (cust ? custAmount : 0))}</span>
         </div>
       )}
       <div className="flex justify-between text-gray-600">

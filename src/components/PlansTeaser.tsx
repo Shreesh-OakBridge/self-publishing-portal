@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { stageLabel } from '../lib/productionStages';
 import { go } from '../lib/basePath';
+import { hideAddOnPrice } from '../lib/addonPrice';
 import { track } from '../lib/track';
 
 interface CurrentOrder {
@@ -144,7 +145,7 @@ export default function PlansTeaser() {
                   {planDetails.features.map((f, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
                       <Check className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
-                      {f}
+                      {hideAddOnPrice(f)}
                     </li>
                   ))}
                 </ul>
@@ -171,11 +172,6 @@ export default function PlansTeaser() {
                       </div>
                     ))}
                   </div>
-                  {addons.estimated_price ? (
-                    <p className="text-sm text-amber-800 mt-2 font-semibold">
-                      Add-ons total: +₹{addons.estimated_price.toLocaleString()}
-                    </p>
-                  ) : null}
                 </div>
               )}
 
@@ -238,7 +234,7 @@ export default function PlansTeaser() {
                       {plan.features.slice(0, 6).map((f, j) => (
                         <li key={j} className="flex items-start gap-2 text-xs text-gray-700">
                           <Check className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
-                          {f}
+                          {hideAddOnPrice(f)}
                         </li>
                       ))}
                     </ul>
@@ -270,7 +266,7 @@ export default function PlansTeaser() {
                   onClick={() => go('/plans#add-ons')}
                   className="inline-flex items-center gap-2 border-2 border-gray-300 text-gray-700 px-6 py-3 rounded-full text-sm font-semibold hover:bg-gray-50 transition-colors"
                 >
-                  <PlusCircle className="w-4 h-4" /> See add-ons &amp; prices
+                  <PlusCircle className="w-4 h-4" /> See add-ons
                 </button>
               )}
             </div>

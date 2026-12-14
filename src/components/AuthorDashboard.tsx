@@ -3,6 +3,7 @@ import { BookOpen, TrendingUp, IndianRupee, LayoutDashboard, Sparkles, ArrowRigh
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { go } from '../lib/basePath';
+import WorkspaceCard from './WorkspaceCard';
 
 interface AuthorBook {
   id: string;
@@ -65,6 +66,9 @@ export default function AuthorDashboard({ showHeading = true }: { showHeading?: 
           <h2 className="text-xl font-bold text-gray-900">Publishing Dashboard</h2>
         </div>
       )}
+
+      {/* Direct line to the team — most important thing for an active author */}
+      <WorkspaceCard />
 
       {/* Summary cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">

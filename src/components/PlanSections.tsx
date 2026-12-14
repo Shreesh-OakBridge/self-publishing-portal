@@ -3,6 +3,7 @@ import FaqList from './FaqList';
 import { Check, ArrowRight } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
 import { planIcon, planColor } from '../lib/planStyle';
+import { hideAddOnPrice, withoutPriceSentences } from '../lib/addonPrice';
 
 // Plans-page sections, all driven by Admin → Site Content → Pricing Plans.
 
@@ -11,7 +12,7 @@ const isQuote = (price: string) => !/[0-9]/.test(price);
 function Cell({ value }: { value: string | undefined }) {
   if (value === '✓') return <Check className="w-5 h-5 text-green-600 mx-auto" aria-label="Included" />;
   if (!value || value === '—') return <span className="text-gray-300">—</span>;
-  return <span className={/^add-on/i.test(value) ? 'text-gray-500 italic' : 'text-gray-800'}>{value}</span>;
+  return <span className={/^add-on/i.test(value) ? 'text-gray-500 italic' : 'text-gray-800'}>{hideAddOnPrice(value)}</span>;
 }
 
 // "Compare all features" — a side-by-side table built from pricing.comparison.
@@ -82,21 +83,18 @@ export function PlanAddOns() {
   return (
     <section id="add-ons" className="scroll-mt-28 mt-16">
       <h3 className="text-2xl md:text-3xl font-bold text-gray-900 text-center mb-2">{pricing.addOnsHeading}</h3>
-      <p className="text-center text-sm text-gray-500 mb-6 max-w-2xl mx-auto">{pricing.addOnsNote}</p>
+      <p className="text-center text-sm text-gray-500 mb-6 max-w-2xl mx-auto">
+        {withoutPriceSentences(pricing.addOnsNote) || 'Ask us and we’ll add any of these to your plan.'}
+      </p>
       <div className="grid md:grid-cols-2 gap-6">
         {groups.map((g) => (
           <div key={g.group} className="bg-white rounded-2xl shadow-lg p-6">
             <h4 className="font-bold text-gray-900 mb-2">{g.group}</h4>
             <ul className="divide-y divide-gray-100">
               {g.items.map((it) => (
-                <li key={it.name} className="py-3 flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-gray-800 text-sm">{it.name}</p>
-                    <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{it.desc}</p>
-                  </div>
-                  <span className="flex-shrink-0 max-w-[45%] text-right text-sm font-semibold text-amber-700">
-                    {it.price}
-                  </span>
+                <li key={it.name} className="py-3">
+                  <p className="font-semibold text-gray-800 text-sm">{it.name}</p>
+                  <p className="text-xs text-gray-500 mt-0.5 leading-relaxed">{hideAddOnPrice(it.desc)}</p>
                 </li>
               ))}
             </ul>

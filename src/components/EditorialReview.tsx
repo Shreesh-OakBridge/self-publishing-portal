@@ -12,7 +12,6 @@ import {
 import { supabase } from '../lib/supabase';
 import { useContent } from '../content/ContentProvider';
 
-const inr = (n: number) => `₹${Number(n || 0).toLocaleString('en-IN')}`;
 
 interface Props {
   manuscriptId?: string | null;
@@ -53,8 +52,6 @@ export default function EditorialReview({ manuscriptId, text, reviewStatus, revi
   const [requesting, setRequesting] = useState(false);
   const [error, setError] = useState('');
 
-  // Quoted add-on charge: a manuscript-specific price wins over the CMS default.
-  const price = reviewPrice ?? editorial.expertReviewPrice;
 
   const a = analyze(text);
 
@@ -152,7 +149,7 @@ export default function EditorialReview({ manuscriptId, text, reviewStatus, revi
           <UserCheck className="w-5 h-5 text-amber-600" />
           <h3 className="font-bold text-gray-900">Expert Editorial Review</h3>
           <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-600 text-white">
-            {inr(price)} add-on
+            Paid add-on
           </span>
           {statusMeta && (
             <span className={`ml-1 px-2 py-0.5 rounded-full text-xs font-semibold ${statusMeta.color}`}>
@@ -184,7 +181,7 @@ export default function EditorialReview({ manuscriptId, text, reviewStatus, revi
                 className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-600 to-amber-800 text-white px-5 py-2.5 rounded-lg text-sm font-semibold hover:from-amber-700 hover:to-amber-900 disabled:opacity-50"
               >
                 {requesting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserCheck className="w-4 h-4" />}
-                Request Expert Review — {inr(price)}
+                Request Expert Review
               </button>
             ) : (
               <p className="text-sm text-gray-500">Save your manuscript first to request an expert review.</p>

@@ -4,6 +4,7 @@
 //    <head>, JSON-LD, crawlable text, sitemap.xml and llms.txt per route, so
 //    search engines, AI crawlers and link previews see them without JS).
 import type { SiteContent, FaqItem, PricingPlan } from '../content/defaults';
+import { hideAddOnPrice } from './addonPrice';
 
 export const SITE_NAME = 'Cursive';
 export const SITE_URL = 'https://cursivepublishing.com';
@@ -192,7 +193,7 @@ function planOffer(p: PricingPlan) {
   return {
     '@type': 'Offer',
     name: `${p.name} plan`,
-    description: [p.tagline, ...p.features].filter(Boolean).join(' · '),
+    description: [p.tagline, ...p.features.map(hideAddOnPrice)].filter(Boolean).join(' · '),
     url: `${SITE_URL}/plans`,
     availability: 'https://schema.org/InStock',
     seller: { '@id': ORG_ID },

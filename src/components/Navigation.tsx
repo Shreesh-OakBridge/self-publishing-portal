@@ -13,6 +13,7 @@ import {
   Award,
   Crown,
   LifeBuoy,
+  MessagesSquare,
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../lib/auth';
@@ -21,6 +22,8 @@ import { go, stripBase, withBase } from '../lib/basePath';
 import { linkKind, navigateToSection, serviceAnchor } from '../lib/navLinks';
 import { useCurrentPlan } from '../lib/useCurrentPlan';
 import UpgradeNudge, { UpgradeRequestModal } from './UpgradeNudge';
+import NotificationBell from './NotificationBell';
+import { useWorkspaces } from '../lib/notifications';
 
 export default function Navigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -36,6 +39,9 @@ export default function Navigation() {
   // their highlighted current plan with an upgrade nudge.
   const isMember = !!user && !isAdmin;
   const planInfo = useCurrentPlan();
+  // Project Workspace = the author's message channel with the team.
+  const ws = useWorkspaces();
+  const workspacePath = ws.primary ? `/project?id=${ws.primary.id}` : '/account#orders';
   const myPlan = isMember ? planInfo.plan : null;
   const showNudgeDot = !!myPlan && !!planInfo.nextPlan && pricing.upgradeNudge.enabled;
   const [planOpen, setPlanOpen] = useState(false);
@@ -306,6 +312,23 @@ export default function Navigation() {
                 <span>Admin</span>
               </button>
             ) : user ? (
+              <>
+              {ws.orders.length > 0 && (
+                <button
+                  onClick={() => goTo(workspacePath)}
+                  title="Project Workspace — message your publishing team"
+                  className="relative inline-flex items-center gap-2 border-2 border-amber-600 text-amber-700 px-3 lg:px-4 py-2 rounded-full font-semibold hover:bg-amber-50 transition-colors"
+                >
+                  <MessagesSquare className="w-5 h-5" />
+                  <span className="hidden lg:inline">Workspace</span>
+                  {ws.totalUnread > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[1.25rem] h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center ring-2 ring-white">
+                      {ws.totalUnread > 9 ? '9+' : ws.totalUnread}
+                    </span>
+                  )}
+                </button>
+              )}
+              <NotificationBell onNavigate={goTo} />
               <div
                 className="relative"
                 ref={accountRef}
@@ -348,6 +371,7 @@ export default function Navigation() {
 
                     {[
                       { icon: User, label: 'My Account', path: '/account' },
+                      { icon: MessagesSquare, label: 'Project Workspace', path: workspacePath },
                       { icon: ShoppingBag, label: 'My Orders', path: '/account#orders' },
                       { icon: LifeBuoy, label: 'My Requests', path: '/account#requests' },
                       { icon: Award, label: 'Author Hub', path: '/hub' },
@@ -381,6 +405,7 @@ export default function Navigation() {
                   </div>
                 )}
               </div>
+              </>
             ) : (
               <>
                 <button onClick={() => goTo('/login')} className="text-gray-700 hover:text-amber-600 font-medium transition-colors">
@@ -396,14 +421,17 @@ export default function Navigation() {
             )}
           </div>
 
-          <button
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-            className="md:hidden text-gray-700 p-2 -mr-2"
-            aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={isMenuOpen}
-          >
-            {isMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
+          <div className="md:hidden flex items-center gap-1 -mr-2">
+            {isMember && <NotificationBell onNavigate={goTo} />}
+            <button
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+              className="text-gray-700 p-2"
+              aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={isMenuOpen}
+            >
+              {isMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -438,6 +466,19 @@ export default function Navigation() {
                   >
                     {accountLabel}
                   </button>
+                  {ws.orders.length > 0 && (
+                    <button
+                      onClick={() => goTo(workspacePath)}
+                      className="flex w-full items-center justify-center gap-2 border-2 border-amber-600 text-amber-700 px-6 py-2.5 rounded-full font-semibold hover:bg-amber-50"
+                    >
+                      <MessagesSquare className="w-5 h-5" /> Project Workspace
+                      {ws.totalUnread > 0 && (
+                        <span className="min-w-[1.25rem] h-5 px-1 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center">
+                          {ws.totalUnread}
+                        </span>
+                      )}
+                    </button>
+                  )}
                   <button onClick={() => goTo('/account#requests')} className={mobileLink(false)}>
                     My Requests
                   </button>

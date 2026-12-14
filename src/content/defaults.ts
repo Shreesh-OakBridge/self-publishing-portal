@@ -1011,7 +1011,7 @@ export const defaultContent: SiteContent = {
     showAddOns: false,
     addOnsHeading: 'Add-ons',
     addOnsNote:
-      'Anything included in a higher plan can be added to a lower one. All add-on prices exclude GST.',
+      'Anything included in a higher plan can be added to a lower one — ask us and we’ll add it to your plan.',
     addOns: [
       {
         group: 'Manuscript & Editorial',

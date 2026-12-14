@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LogOut, RefreshCw, Inbox, AlertCircle, FileText, Users, Activity, BookText, ShoppingBag, Tag, Library, LayoutTemplate, ShieldCheck, Menu, ClipboardList, Image as ImageIcon, GripVertical, Save, RotateCcw, MessagesSquare, Newspaper, Compass, Calculator, PlusCircle, Milestone, Palette, LifeBuoy } from 'lucide-react';
+import { LogOut, RefreshCw, Inbox, AlertCircle, FileText, Users, Activity, BookText, ShoppingBag, Tag, Library, LayoutTemplate, ShieldCheck, Menu, ClipboardList, Image as ImageIcon, GripVertical, Save, RotateCcw, MessagesSquare, Newspaper, Compass, Calculator, PlusCircle, Milestone, Palette, LifeBuoy, Bell } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { supabaseAdmin as supabase } from '../lib/supabaseAdmin';
 import { logActivity } from '../lib/activity';
@@ -23,6 +23,7 @@ import NavigationManagement from './NavigationManagement';
 import PlannerManagement from './PlannerManagement';
 import PreferencesPanel from './PreferencesPanel';
 import RequestsPanel from './RequestsPanel';
+import NotificationsPanel from './NotificationsPanel';
 import MilestonesManagement from './MilestonesManagement';
 import AddOnsManagement from './AddOnsManagement';
 import ExportMenu from './ExportMenu';
@@ -32,6 +33,7 @@ import type { Column } from '../lib/exporters';
 const TABS = [
   { key: 'leads', label: 'Leads', Icon: Inbox, roles: ['owner', 'admin', 'editor'] },
   { key: 'requests', label: 'Requests', Icon: LifeBuoy, roles: ['owner', 'admin', 'editor'] },
+  { key: 'notifications', label: 'Notifications', Icon: Bell, roles: ['owner', 'admin'] },
   { key: 'preferences', label: 'Book Preferences', Icon: Palette, roles: ['owner', 'admin', 'editor'] },
   { key: 'manuscripts', label: 'Manuscripts', Icon: BookText, roles: ['owner', 'admin'] },
   { key: 'orders', label: 'Orders', Icon: ShoppingBag, roles: ['owner', 'admin'] },
@@ -103,7 +105,7 @@ export default function AdminDashboard() {
   const [leadRange, setLeadRange] = useState<DateRange>(emptyRange);
   const [leadSearch, setLeadSearch] = useState('');
   const [leadSort, setLeadSort] = useState<SortState>(noSort);
-  const [tab, setTab] = useState<'leads' | 'requests' | 'preferences' | 'orders' | 'workspace' | 'quotes' | 'manuscripts' | 'books' | 'authors' | 'promotions' | 'activity' | 'layout' | 'navigation' | 'milestones' | 'planner' | 'addons' | 'content' | 'blog' | 'media' | 'admins'>('leads');
+  const [tab, setTab] = useState<'leads' | 'requests' | 'notifications' | 'preferences' | 'orders' | 'workspace' | 'quotes' | 'manuscripts' | 'books' | 'authors' | 'promotions' | 'activity' | 'layout' | 'navigation' | 'milestones' | 'planner' | 'addons' | 'content' | 'blog' | 'media' | 'admins'>('leads');
   const [adminRole, setAdminRole] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [navOrder, setNavOrder] = useState<string[]>(() => {
@@ -413,6 +415,8 @@ export default function AdminDashboard() {
           <NavigationManagement />
         ) : tab === 'requests' ? (
           <RequestsPanel />
+        ) : tab === 'notifications' ? (
+          <NotificationsPanel />
         ) : tab === 'preferences' ? (
           <PreferencesPanel />
         ) : tab === 'milestones' ? (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, AlertCircle, CheckCircle, ArrowLeft, MessageSquareText } from 'lucide-react';
+import { BookOpen, AlertCircle, CheckCircle, ArrowLeft, MailCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { logActivity } from '../lib/activity';
 import { track } from '../lib/track';
@@ -9,12 +9,7 @@ import { passwordProblem } from '../lib/password';
 import Turnstile, { type TurnstileHandle, turnstileEnabled } from './Turnstile';
 
 type Mode = 'login' | 'signup' | 'forgot';
-// Which channel verifies a new signup. Phone (SMS OTP) is the default/primary
-// path; email is offered as a fallback for anyone who can't receive the text.
-type VerifyChannel = 'phone' | 'email';
-// Signup has two steps when verifying by phone: fill the form, then enter the
-// code that was texted. Email verification stays single-step (a link, same
-// as before).
+// Signup is email-only: fill the form → we email a 6-digit code → enter it.
 type SignupStage = 'form' | 'otp';
 
 interface AuthFormProps {
@@ -25,15 +20,6 @@ interface AuthFormProps {
   oauthRedirectPath?: string;
 }
 
-// Supabase phone auth needs E.164 (e.g. +919876543210). Default to India (+91)
-// when no country code is given, since that's this business's primary market.
-const normalizePhone = (raw: string): string => {
-  const trimmed = raw.trim();
-  if (trimmed.startsWith('+')) return `+${trimmed.slice(1).replace(/\D/g, '')}`;
-  return `+91${trimmed.replace(/\D/g, '').replace(/^0+/, '')}`;
-};
-const isValidPhone = (p: string) => /^\+\d{8,15}$/.test(p);
-
 // Bot / brute-force guards (client side; Supabase also rate-limits server side).
 const MIN_FILL_MS = 2500; // humans don't complete the signup form in under ~2.5s
 const MAX_FAILED_LOGINS = 5; // then a cooldown that grows with each further failure
@@ -43,16 +29,14 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [verifyChannel, setVerifyChannel] = useState<VerifyChannel>('phone');
   const [signupStage, setSignupStage] = useState<SignupStage>('form');
   const [otp, setOtp] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [oauthBusy, setOauthBusy] = useState(false);
-  // Email account exists but isn't confirmed yet → offer to resend the link.
+  // Email account exists but isn't verified yet → offer a fresh code.
   const [needsConfirm, setNeedsConfirm] = useState(false);
   const [captcha, setCaptcha] = useState('');
   const captchaRef = useRef<TurnstileHandle>(null);
@@ -79,7 +63,7 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
     return false;
   };
 
-  // Full reset back to a fresh signup form (used by "change number" and mode switches).
+  // Full reset back to a fresh signup form (used by "change email" and mode switches).
   const resetSignupFlow = () => {
     setSignupStage('form');
     setOtp('');
@@ -99,9 +83,11 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
     }
   };
 
+  // (Re)send the 6-digit signup code and show the code-entry step. Used by
+  // "Resend code" and by "verify your email" after a login attempt.
   const resendConfirmation = async () => {
     if (!email.trim()) {
-      setError('Enter your email above, then tap resend.');
+      setError('Enter your email above first.');
       return;
     }
     setError('');
@@ -115,72 +101,46 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
         options: { captchaToken: captcha || undefined },
       });
       if (resendError) throw resendError;
-      setInfo(`Sent a new confirmation link to ${email.trim()}. Check your inbox (and spam), then log in.`);
+      setMode('signup');
+      setSignupStage('otp');
+      setOtp('');
+      setNeedsConfirm(false);
+      setInfo(`We emailed a new code to ${email.trim()}. Check your inbox (and spam).`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not resend the email. Please try again shortly.');
+      setError(err instanceof Error ? err.message : 'Could not resend the code. Please try again shortly.');
     } finally {
       resetCaptcha();
       setBusy(false);
     }
   };
 
-  // Step 2 of phone signup: the author enters the 6-digit code we texted them.
-  const verifyPhoneOtp = async () => {
-    if (!otp.trim()) {
-      setError('Please enter the code we texted you.');
+  // Step 2 of signup: the author enters the code we emailed them.
+  const verifyEmailOtp = async () => {
+    const token = otp.trim();
+    if (token.length < 6) {
+      setError('Please enter the code from the email.');
       return;
     }
     setBusy(true);
     setError('');
     try {
-      const normalized = normalizePhone(phone);
       const { data, error: otpError } = await supabase.auth.verifyOtp({
-        phone: normalized,
-        token: otp.trim(),
-        type: 'sms',
+        email: email.trim(),
+        token,
+        type: 'email',
       });
       if (otpError) throw otpError;
-
-      // Best-effort: also register the email as a verified identity on the
-      // account (triggers Supabase's own confirmation email for it). This is
-      // non-blocking — the phone account already works either way, and the
-      // email address is stored in user_metadata regardless as a fallback
-      // for admin views and order/notification emails.
-      if (email.trim()) {
-        try {
-          await supabase.auth.updateUser({ email: email.trim() });
-        } catch (err) {
-          console.error('Could not attach email to phone account:', err);
-        }
+      try {
+        localStorage.removeItem('cursive_ref');
+      } catch {
+        /* ignore */
       }
-
       await recordReferralIfAny(data.user);
-      track('sign_up', { method: 'phone' });
+      track('sign_up', { method: 'email_otp' });
       onAuthenticated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'That code is invalid or expired. Please try again.');
     } finally {
-      setBusy(false);
-    }
-  };
-
-  const resendPhoneOtp = async () => {
-    setError('');
-    setInfo('');
-    if (captchaMissing()) return;
-    setBusy(true);
-    try {
-      const normalized = normalizePhone(phone);
-      const { error: resendError } = await supabase.auth.signInWithOtp({
-        phone: normalized,
-        options: { captchaToken: captcha || undefined },
-      });
-      if (resendError) throw resendError;
-      setInfo(`Sent a new code to ${normalized}.`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not resend the code. Please try again shortly.');
-    } finally {
-      resetCaptcha();
       setBusy(false);
     }
   };
@@ -215,7 +175,7 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
     }
 
     if (mode === 'signup' && signupStage === 'otp') {
-      await verifyPhoneOtp();
+      await verifyEmailOtp();
       return;
     }
 
@@ -223,24 +183,15 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
       setError('First name is required.');
       return;
     }
-
-    // Phone is mandatory for every signup, regardless of which channel is
-    // actually used to verify the account.
-    if (mode === 'signup') {
-      if (!phone.trim()) {
-        setError('Phone number is required.');
-        return;
-      }
-      if (!isValidPhone(normalizePhone(phone))) {
-        setError('Please enter a valid phone number.');
-        return;
-      }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email.trim())) {
+      setError('Please enter a valid email address.');
+      return;
     }
 
     if (mode === 'signup') {
       // Bot traps: hidden field filled, or the form "completed" impossibly fast.
       if (hp.trim()) {
-        setInfo('Thanks! Please check your messages to continue.');
+        setInfo('Thanks! Please check your email to continue.');
         return;
       }
       if (Date.now() - openedAt.current < MIN_FILL_MS) {
@@ -277,63 +228,30 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
           referredBy = undefined;
         }
 
-        if (verifyChannel === 'phone') {
-          // Primary path: sign up with phone as the identifier — Supabase
-          // texts a 6-digit OTP. Email is stashed in metadata now and
-          // best-effort promoted to a verified identity once the OTP is
-          // confirmed (see verifyPhoneOtp above).
-          const normalized = normalizePhone(phone);
-          const { error: signUpError } = await supabase.auth.signUp({
-            phone: normalized,
-            password,
-            options: {
-              captchaToken,
-              data: {
-                first_name: firstName.trim(),
-                last_name: lastName.trim(),
-                full_name: fullName,
-                email: email.trim() || undefined,
-                ...(referredBy ? { referred_by: referredBy } : {}),
-              },
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            captchaToken,
+            data: {
+              first_name: firstName.trim(),
+              last_name: lastName.trim(),
+              full_name: fullName,
+              ...(referredBy ? { referred_by: referredBy } : {}),
             },
-          });
-          if (signUpError) throw signUpError;
-          setInfo(`We texted a 6-digit code to ${normalized}. Enter it below to finish creating your account.`);
-          setSignupStage('otp');
-        } else {
-          // Fallback path: today's email-confirmation-link flow. Phone is
-          // still captured and stored in metadata even though it isn't the
-          // channel being verified.
-          const { data, error: signUpError } = await supabase.auth.signUp({
-            email,
-            password,
-            options: {
-              captchaToken,
-              data: {
-                first_name: firstName.trim(),
-                last_name: lastName.trim(),
-                full_name: fullName,
-                phone: normalizePhone(phone),
-                ...(referredBy ? { referred_by: referredBy } : {}),
-              },
-            },
-          });
-          if (signUpError) throw signUpError;
-          try {
-            localStorage.removeItem('cursive_ref');
-          } catch {
-            /* ignore */
-          }
+          },
+        });
+        if (signUpError) throw signUpError;
 
-          if (!data.session) {
-            setInfo('Account created. Please check your email (and spam folder) to confirm, then log in.');
-            setNeedsConfirm(true);
-            setMode('login');
-          } else {
-            await recordReferralIfAny(data.user);
-            track('sign_up', { method: 'email' });
-            onAuthenticated();
-          }
+        if (data.session) {
+          // Email confirmation switched off in Supabase — already signed in.
+          await recordReferralIfAny(data.user);
+          track('sign_up', { method: 'email' });
+          onAuthenticated();
+        } else {
+          setInfo(`We emailed a 6-digit code to ${email.trim()}. Enter it below to finish creating your account.`);
+          setSignupStage('otp');
+          setOtp('');
         }
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -344,7 +262,7 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
         if (signInError) {
           if (/not confirmed/i.test(signInError.message)) {
             setNeedsConfirm(true);
-            throw new Error('Please confirm your email first — use the link we sent you, or resend it below.');
+            throw new Error('Your email isn’t verified yet. Tap “Send me a code” below to verify it.');
           }
           const fails = failedLogins + 1;
           setFailedLogins(fails);
@@ -430,13 +348,14 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
             }}
             className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-amber-700 mb-4"
           >
-            <ArrowLeft className="w-4 h-4" /> Change number
+            <ArrowLeft className="w-4 h-4" /> Change email
           </button>
 
           <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4 mb-5">
-            <MessageSquareText className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <MailCheck className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
             <p className="text-sm text-gray-700">
-              We texted a 6-digit code to <strong>{normalizePhone(phone)}</strong>. Enter it below.
+              We emailed a verification code to <strong>{email.trim()}</strong>. Enter it below — check your spam
+              folder if you don’t see it within a minute.
             </p>
           </div>
 
@@ -445,7 +364,8 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
-            maxLength={6}
+            maxLength={10}
+            autoComplete="one-time-code"
             value={otp}
             onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
             required
@@ -456,7 +376,7 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
           <div className="text-right mt-2 mb-3">
             <button
               type="button"
-              onClick={resendPhoneOtp}
+              onClick={resendConfirmation}
               disabled={busy}
               className="text-sm text-amber-700 hover:underline disabled:opacity-50"
             >
@@ -491,47 +411,6 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
                   placeholder="Author"
                 />
               </div>
-            </div>
-          )}
-
-          {mode === 'signup' && (
-            <div className="mb-4">
-              <label className="block text-gray-700 font-semibold mb-2">
-                Phone Number <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                required
-                className="w-full px-4 py-3 border-2 border-gray-300 rounded-xl focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-none transition-all"
-                placeholder="+91 98765 43210"
-              />
-              <p className="text-xs text-gray-500 mt-1.5">
-                {verifyChannel === 'phone' ? (
-                  <>
-                    We’ll text a verification code to this number.{' '}
-                    <button
-                      type="button"
-                      onClick={() => setVerifyChannel('email')}
-                      className="text-amber-700 font-semibold hover:underline"
-                    >
-                      Verify by email instead
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    We’ll verify your account by email instead.{' '}
-                    <button
-                      type="button"
-                      onClick={() => setVerifyChannel('phone')}
-                      className="text-amber-700 font-semibold hover:underline"
-                    >
-                      Verify by phone instead
-                    </button>
-                  </>
-                )}
-              </p>
             </div>
           )}
 
@@ -597,14 +476,14 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
 
       {mode === 'login' && needsConfirm && (
         <p className="text-sm text-gray-600 -mt-3 mb-5">
-          Didn’t get the confirmation email?{' '}
+          Haven’t verified your email yet?{' '}
           <button
             type="button"
             onClick={resendConfirmation}
             disabled={busy}
             className="text-amber-700 font-semibold hover:underline disabled:opacity-50"
           >
-            Resend it
+            Send me a code
           </button>
         </p>
       )}
@@ -631,9 +510,7 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
           : mode === 'signup'
           ? signupStage === 'otp'
             ? 'Verify & Create Account'
-            : verifyChannel === 'phone'
-            ? 'Send Verification Code'
-            : 'Sign Up'
+            : 'Email me a code'
           : 'Send reset link'}
       </button>
 
