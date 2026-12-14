@@ -10,6 +10,7 @@
 // Deploy: supabase functions deploy notify-workspace --no-verify-jwt
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { emailHtml, para, quote } from '../_shared/emailLayout.ts';
 
 // Where customers' replies go (the company inbox).
 const SUPPORT_EMAIL = Deno.env.get('SUPPORT_EMAIL') ?? 'info@cursivepublishing.com';
@@ -35,15 +36,15 @@ async function sendEmail(opts: { apiKey: string; from: string; to: string; subje
   return res.ok ? { ok: true } : { ok: false, detail: await res.text() };
 }
 
-const wrap = (title: string, bodyHtml: string, ctaUrl: string, ctaLabel: string) => `
-  <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
-    <h2 style="color:#b45309">${esc(title)}</h2>
-    ${bodyHtml}
-    <p style="margin-top:20px">
-      <a href="${ctaUrl}" style="background:#b45309;color:#fff;padding:10px 18px;border-radius:9999px;text-decoration:none;font-weight:600">${esc(ctaLabel)}</a>
-    </p>
-    <p style="color:#888;font-size:12px;margin-top:16px">Cursive — An Imprint of OakBridge · cursivepublishing.com</p>
-  </div>`;
+// Same branded layout as every Cursive email (see _shared/emailLayout.ts).
+const wrap = (title: string, bodyHtml: string, ctaUrl: string, ctaLabel: string, internal = false) =>
+  emailHtml({
+    heading: title,
+    body: bodyHtml,
+    cta: { url: ctaUrl, label: ctaLabel },
+    internal,
+    footnote: internal ? undefined : 'Reply inside your Project Workspace so your whole team sees it — you’ll get an email whenever we respond.',
+  });
 
 Deno.serve(async (req: Request) => {
   try {
@@ -77,7 +78,7 @@ Deno.serve(async (req: Request) => {
 
     if (payload.table === 'project_messages' && payload.type === 'INSERT') {
       const role = rec.sender_role as string;
-      const body = `<p style="color:#333">${esc(rec.body)}</p>`;
+      const body = quote(rec.body);
       if (role === 'team' && authorEmail) {
         const r = await sendEmail({
           apiKey: RESEND_API_KEY, from: `Cursive <${NOTIFY_FROM}>`, to: authorEmail, replyTo: SUPPORT_EMAIL,
@@ -88,8 +89,8 @@ Deno.serve(async (req: Request) => {
       } else if (role === 'author') {
         const r = await sendEmail({
           apiKey: RESEND_API_KEY, from: `Cursive Workspace <${NOTIFY_FROM}>`, to: NOTIFY_TO, replyTo: authorEmail || undefined,
-          subject: `New author message — ${esc(order?.invoice_number || projectLabel)}`,
-          html: wrap(`New message from ${esc(order?.ship_name || 'an author')}`, body, adminLink, 'Open admin'),
+          subject: `New author message — ${order?.invoice_number || projectLabel}`,
+          html: wrap(`New message from ${order?.ship_name || 'an author'}`, body, adminLink, 'Open Admin → Workspace', true),
         });
         result = r.ok ? 'sent to team' : r.detail;
       }
@@ -100,8 +101,8 @@ Deno.serve(async (req: Request) => {
           subject: 'A new proof is ready for your review',
           html: wrap(
             'A new proof is ready',
-            `<p style="color:#333">We’ve shared a new proof for your review: <strong>${esc(rec.title)}</strong>.
-             Please open your project to approve it or request changes.</p>`,
+            para(`We’ve shared a new proof for your review: <strong>${esc(rec.title)}</strong>.`) +
+              para('Please open your project to approve it or request changes.'),
             authorLink, 'Review the proof',
           ),
         });
@@ -111,14 +112,11 @@ Deno.serve(async (req: Request) => {
         const newStatus = (rec.status as string) ?? '';
         if (oldStatus !== newStatus && (newStatus === 'approved' || newStatus === 'changes_requested')) {
           const verb = newStatus === 'approved' ? 'approved' : 'requested changes on';
-          const comment = rec.author_comment ? `<p style="color:#555"><em>“${esc(rec.author_comment)}”</em></p>` : '';
+          const comment = rec.author_comment ? quote(rec.author_comment) : '';
           const r = await sendEmail({
             apiKey: RESEND_API_KEY, from: `Cursive Workspace <${NOTIFY_FROM}>`, to: NOTIFY_TO, replyTo: authorEmail || undefined,
-            subject: `Author ${verb} a proof — ${esc(order?.invoice_number || projectLabel)}`,
-            html: wrap(
-              `Author ${verb}: ${esc(rec.title)}`,
-              comment, adminLink, 'Open admin',
-            ),
+            subject: `Author ${verb} a proof — ${order?.invoice_number || projectLabel}`,
+            html: wrap(`Author ${verb}: ${String(rec.title ?? '')}`, comment, adminLink, 'Open Admin → Workspace', true),
           });
           result = r.ok ? 'decision -> team' : r.detail;
         }

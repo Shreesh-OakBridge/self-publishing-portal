@@ -11,6 +11,8 @@
 //   NOTIFY_FROM      - verified sender (e.g. quotes@oakbridge.in)
 //   WEBHOOK_SECRET   - shared secret matching the webhook header (recommended)
 
+import { emailHtml, detailsTable, para, SITE } from '../_shared/emailLayout.ts';
+
 // Where customers' replies go (the company inbox).
 const SUPPORT_EMAIL = Deno.env.get('SUPPORT_EMAIL') ?? 'info@cursivepublishing.com';
 
@@ -36,19 +38,10 @@ interface WebhookPayload {
   record?: Quote;
 }
 
-const esc = (s: unknown) =>
-  String(s ?? '—')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-
 const inr = (n: unknown) => `₹${Number(n ?? 0).toLocaleString('en-IN')}`;
 
-const row = (label: string, value: unknown) =>
-  `<tr><td style="padding:6px 12px;font-weight:600;color:#555">${esc(label)}</td>` +
-  `<td style="padding:6px 12px;color:#111">${esc(value)}</td></tr>`;
-
-function summaryTable(q: Quote): string {
+// Customers never see prices for add-ons / customizations — only the team does.
+function summaryTable(q: Quote, forTeam: boolean): string {
   const config = [q.book_size, q.binding, q.interior_color, q.paper_type, q.cover_design, q.layout_option]
     .filter(Boolean)
     .join(' · ');
@@ -57,12 +50,10 @@ function summaryTable(q: Quote): string {
     ['Name', q.name],
     ['Phone', q.phone],
     ['Configuration', config],
-    ['Estimated price', inr(q.estimated_price)],
+    forTeam ? ['Estimated price', inr(q.estimated_price)] : null,
     q.message ? ['Message', q.message] : null,
   ].filter(Boolean) as [string, unknown][];
-  return `<table style="border-collapse:collapse;width:100%">${rows
-    .map(([l, v]) => row(l, v))
-    .join('')}</table>`;
+  return detailsTable(rows);
 }
 
 async function sendEmail(opts: {
@@ -110,19 +101,19 @@ Deno.serve(async (req: Request) => {
 
     const payload = (await req.json()) as WebhookPayload;
     const quote = payload.record ?? (payload as unknown as Quote);
-    const table = summaryTable(quote);
     const results: Record<string, unknown> = {};
 
     // 1) Customer confirmation
     if (quote.email) {
-      const html = `
-        <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
-          <h2 style="color:#b45309">We’ve received your quote request</h2>
-          <p style="color:#333">Hi ${esc(quote.name || 'there')}, thanks for your interest. Our team will review
-          your configuration and get back to you with a tailored quote shortly. Here’s what you sent:</p>
-          ${table}
-          <p style="color:#888;font-size:12px;margin-top:16px">Cursive — An Imprint of OakBridge</p>
-        </div>`;
+      const html = emailHtml({
+        preheader: 'Thanks — our team will get back to you with a tailored quote shortly.',
+        greeting: `Hi ${quote.name || 'there'},`,
+        heading: 'We’ve received your quote request',
+        body:
+          para('Thanks for your interest in publishing with Cursive. Our team will review your configuration and get back to you with a tailored quote shortly. Here’s what you sent:') +
+          summaryTable(quote, false),
+        cta: { url: `${SITE}/plans`, label: 'Explore our plans' },
+      });
       const r = await sendEmail({
         apiKey: RESEND_API_KEY,
         from: `Cursive <${NOTIFY_FROM}>`,
@@ -137,18 +128,19 @@ Deno.serve(async (req: Request) => {
     }
 
     // 2) Admin notification
-    const adminHtml = `
-      <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
-        <h2 style="color:#b45309">New quote request</h2>
-        ${table}
-        <p style="color:#888;font-size:12px;margin-top:16px">Customer: ${esc(quote.email)}</p>
-      </div>`;
+    const adminHtml = emailHtml({
+      internal: true,
+      preheader: `${quote.name || 'A customer'} asked for a quote`,
+      heading: 'New quote request',
+      body: summaryTable(quote, true) + para(`Customer email: ${quote.email ? quote.email.replace(/</g, '&lt;') : '—'}`),
+      cta: { url: `${SITE}/admin`, label: 'Open Admin → Quotes' },
+    });
     const a = await sendEmail({
       apiKey: RESEND_API_KEY,
       from: `Cursive Quotes <${NOTIFY_FROM}>`,
       to: NOTIFY_TO,
       replyTo: quote.email ?? undefined,
-      subject: `New quote request — ${esc(quote.name || 'customer')} (est. ${inr(quote.estimated_price)})`,
+      subject: `New quote request — ${quote.name || 'customer'} (est. ${inr(quote.estimated_price)})`,
       html: adminHtml,
     });
     results.admin = a.ok ? 'sent' : a.detail;

@@ -9,12 +9,8 @@
 // Deploy: supabase functions deploy notify-user --no-verify-jwt
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const SITE = 'https://cursivepublishing.com';
+import { emailHtml, para, quote, textBlock, SITE } from '../_shared/emailLayout.ts';
 const SUPPORT_EMAIL = Deno.env.get('SUPPORT_EMAIL') ?? 'info@cursivepublishing.com';
-
-const esc = (s: unknown) =>
-  String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
@@ -44,21 +40,15 @@ Deno.serve(async (req: Request) => {
     const name = (u?.user?.user_metadata?.first_name as string | undefined) || '';
     const important = !!n.important;
     const link = typeof n.link === 'string' && n.link.startsWith('/') ? `${SITE}${n.link}` : `${SITE}/account`;
-    const body = esc(n.body).replace(/\n/g, '<br>');
-
-    const html = `
-      <div style="margin:0;padding:24px;background:#faf7f2;font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;color:#1f2937">
-        <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid ${important ? '#fca5a5' : '#f1e4cf'};border-radius:16px;padding:28px">
-          ${important ? '<p style="margin:0 0 14px;display:inline-block;background:#dc2626;color:#fff;font-size:12px;font-weight:700;letter-spacing:.5px;padding:4px 10px;border-radius:999px">IMPORTANT</p>' : ''}
-          <p style="margin:0 0 6px;color:#6b7280;font-size:14px">${name ? `Hi ${esc(name)},` : 'Hello,'}</p>
-          <h2 style="margin:0 0 12px;color:#92400e;font-size:20px">${esc(n.title)}</h2>
-          ${body ? `<p style="margin:0 0 20px;font-size:15px;line-height:1.55;color:#374151">${body}</p>` : ''}
-          <p style="margin:0 0 8px">
-            <a href="${link}" style="display:inline-block;background:#b45309;color:#fff;padding:11px 22px;border-radius:999px;text-decoration:none;font-weight:700">Open in your account</a>
-          </p>
-          <p style="margin:18px 0 0;color:#9ca3af;font-size:12px">You can also see this under the bell icon when you log in. Reply to this email or write to ${esc(SUPPORT_EMAIL)} with any questions.<br>Cursive — An Imprint of OakBridge · cursivepublishing.com</p>
-        </div>
-      </div>`;
+    const html = emailHtml({
+      preheader: String(n.body ?? n.title).slice(0, 140),
+      important,
+      greeting: name ? `Hi ${name},` : 'Hello,',
+      heading: String(n.title),
+      body: n.body ? (important ? quote(n.body) : para(textBlock(n.body))) : '',
+      cta: { url: link, label: 'Open in your account' },
+      footnote: 'You’ll also find this under the bell icon when you log in.',
+    });
 
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',

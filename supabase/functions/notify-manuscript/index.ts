@@ -13,6 +13,7 @@
 // Deploy:  supabase functions deploy notify-manuscript --no-verify-jwt
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { emailHtml, detailsTable, para, escHtml } from '../_shared/emailLayout.ts';
 
 // Where customers' replies go (the company inbox).
 const SUPPORT_EMAIL = Deno.env.get('SUPPORT_EMAIL') ?? 'info@cursivepublishing.com';
@@ -32,9 +33,6 @@ interface Payload {
   type?: string;
   record?: Manuscript;
 }
-
-const esc = (s: unknown) =>
-  String(s ?? '—').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 async function sendEmail(opts: {
   apiKey: string;
@@ -98,17 +96,15 @@ Deno.serve(async (req: Request) => {
 
     // 1) Confirmation to the author.
     if (authorEmail) {
-      const html = `
-        <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
-          <h2 style="color:#b45309">We've received your manuscript</h2>
-          <p style="color:#333">Hi${authorName ? ' ' + esc(authorName.split(' ')[0]) : ''}, thank you for submitting
-             <strong>${esc(title)}</strong> to Cursive. Our editorial team will review it and get back to you soon.</p>
-          <p style="color:#333">You can track its status any time from your account.</p>
-          <p style="margin-top:20px">
-            <a href="${SITE}/account" style="background:#b45309;color:#fff;padding:10px 18px;border-radius:9999px;text-decoration:none;font-weight:600">Open my account</a>
-          </p>
-          <p style="color:#888;font-size:12px;margin-top:16px">Cursive — An Imprint of OakBridge · cursivepublishing.com</p>
-        </div>`;
+      const html = emailHtml({
+        preheader: `Thank you for submitting ${title} — our editorial team will review it soon.`,
+        greeting: authorName ? `Hi ${authorName.split(' ')[0]},` : 'Hello,',
+        heading: 'We’ve received your manuscript',
+        body:
+          para(`Thank you for submitting <strong>${escHtml(title)}</strong> to Cursive. Our editorial team will review it and get back to you soon.`) +
+          para('You can track its status any time from your account — we’ll also notify you here and under the bell icon when anything changes.'),
+        cta: { url: `${SITE}/account`, label: 'Open my account' },
+      });
       const r = await sendEmail({
         apiKey: RESEND_API_KEY,
         from: `Cursive <${NOTIFY_FROM}>`,
@@ -121,30 +117,35 @@ Deno.serve(async (req: Request) => {
     }
 
     // 2) Heads-up to the team.
-    const teamHtml = `
-      <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
-        <h2 style="color:#b45309">New manuscript submitted</h2>
-        <table style="border-collapse:collapse;width:100%">
-          <tr><td style="padding:6px 12px;font-weight:600;color:#555">Title</td><td style="padding:6px 12px;color:#111">${esc(title)}</td></tr>
-          <tr><td style="padding:6px 12px;font-weight:600;color:#555">Author</td><td style="padding:6px 12px;color:#111">${esc(authorName || '—')}${authorEmail ? ' &lt;' + esc(authorEmail) + '&gt;' : ''}</td></tr>
-          <tr><td style="padding:6px 12px;font-weight:600;color:#555">Genre</td><td style="padding:6px 12px;color:#111">${esc(rec.genre)}</td></tr>
-          <tr><td style="padding:6px 12px;font-weight:600;color:#555">Word count</td><td style="padding:6px 12px;color:#111">${esc(rec.word_count)}</td></tr>
-          <tr><td style="padding:6px 12px;font-weight:600;color:#555">File</td><td style="padding:6px 12px;color:#111">${
+    const teamHtml = emailHtml({
+      internal: true,
+      preheader: `${title} — submitted by ${authorName || authorEmail || 'an author'}`,
+      heading: 'New manuscript submitted',
+      body: detailsTable(
+        [
+          ['Title', escHtml(title)],
+          ['Author', `${escHtml(authorName || '—')}${authorEmail ? ' &lt;' + escHtml(authorEmail) + '&gt;' : ''}`],
+          ['Genre', escHtml(rec.genre ?? '—')],
+          ['Word count', escHtml(rec.word_count ?? '—')],
+          [
+            'File',
             rec.file_name
-              ? esc(rec.file_name)
+              ? escHtml(rec.file_name)
               : rec.external_url
-                ? `<a href="${esc(rec.external_url)}">Download link (large file)</a>`
-                : '—'
-          }</td></tr>
-        </table>
-        <p style="margin-top:16px"><a href="${SITE}/admin" style="color:#b45309">Open admin</a></p>
-      </div>`;
+                ? `<a href="${escHtml(rec.external_url)}" style="color:#b45309">Download link (large file)</a>`
+                : '—',
+          ],
+        ],
+        true,
+      ),
+      cta: { url: `${SITE}/admin`, label: 'Open Admin → Manuscripts' },
+    });
     const rt = await sendEmail({
       apiKey: RESEND_API_KEY,
       from: `Cursive <${NOTIFY_FROM}>`,
       to: NOTIFY_TO,
       replyTo: authorEmail || undefined,
-      subject: `New manuscript: ${esc(title)}`,
+      subject: `New manuscript: ${title}`,
       html: teamHtml,
     });
     results.team = rt.ok ? 'sent' : rt.detail;

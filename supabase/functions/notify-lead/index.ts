@@ -12,6 +12,8 @@
 // Resend's free tier covers low volume. Any transactional email provider with
 // an HTTP API works — only the fetch() call below would change.
 
+import { emailHtml, detailsTable, para, SITE } from '../_shared/emailLayout.ts';
+
 interface Lead {
   full_name?: string;
   email?: string;
@@ -29,12 +31,6 @@ interface WebhookPayload {
   type?: string;
   record?: Lead;
 }
-
-const esc = (s: unknown) =>
-  String(s ?? '—')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
 
 Deno.serve(async (req: Request) => {
   try {
@@ -64,7 +60,7 @@ Deno.serve(async (req: Request) => {
     const payload = (await req.json()) as WebhookPayload;
     const lead = payload.record ?? (payload as unknown as Lead);
 
-    const rows = [
+    const rows: [string, unknown][] = [
       ['Name', lead.full_name],
       ['Email', lead.email],
       ['Phone', lead.phone],
@@ -74,21 +70,15 @@ Deno.serve(async (req: Request) => {
       ['Preferred plan', lead.preferred_plan],
       ['Message', lead.message],
       ['Sample chapter', lead.sample_path ? 'Attached — download from Admin → Leads' : null],
-    ]
-      .map(
-        ([label, value]) =>
-          `<tr><td style="padding:6px 12px;font-weight:600;color:#555">${esc(
-            label
-          )}</td><td style="padding:6px 12px;color:#111">${esc(value)}</td></tr>`
-      )
-      .join('');
+    ];
 
-    const html = `
-      <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
-        <h2 style="color:#b45309">New publishing lead</h2>
-        <table style="border-collapse:collapse;width:100%">${rows}</table>
-        <p style="color:#888;font-size:12px;margin-top:16px">Submitted via cursivepublishing.com</p>
-      </div>`;
+    const html = emailHtml({
+      internal: true,
+      preheader: `${lead.full_name ?? 'Someone'} just reached out on cursivepublishing.com`,
+      heading: lead.sample_path ? 'New free assessment request' : 'New publishing lead',
+      body: para('A new enquiry came in from the website. Reply to this email to answer them directly.') + detailsTable(rows),
+      cta: { url: `${SITE}/admin`, label: 'Open Admin → Leads' },
+    });
 
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -97,7 +87,7 @@ Deno.serve(async (req: Request) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: `OakBridge Leads <${NOTIFY_FROM}>`,
+        from: `Cursive Leads <${NOTIFY_FROM}>`,
         to: [NOTIFY_TO],
         reply_to: lead.email,
         subject: `${lead.sample_path ? 'Free assessment request' : 'New lead'}: ${lead.full_name ?? 'Unknown'}`,

@@ -15,6 +15,7 @@
 //          optional ASSESSMENT_SECRET (token signing; defaults to the service key).
 // Deploy:  supabase functions deploy assessment
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { emailHtml, para } from '../_shared/emailLayout.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -123,12 +124,13 @@ Deno.serve(async (req: Request) => {
           to: [email],
           reply_to: Deno.env.get('SUPPORT_EMAIL') ?? 'info@cursivepublishing.com',
           subject: `Your Cursive verification code: ${code}`,
-          html: `<div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:480px">
-            <h2 style="color:#b45309;margin:0 0 8px">Verify your email</h2>
-            <p style="color:#333">Use this code to send your sample chapter for a free assessment:</p>
-            <p style="font-size:32px;letter-spacing:8px;font-weight:700;color:#111;margin:16px 0">${code}</p>
-            <p style="color:#666;font-size:13px">It expires in ${CODE_TTL_MIN} minutes. If you didn’t request it, you can ignore this email.</p>
-            <p style="color:#888;font-size:12px;margin-top:16px">Cursive — An Imprint of OakBridge · cursivepublishing.com</p></div>`,
+          html: emailHtml({
+            preheader: `Your Cursive verification code is ${code} — enter it to send your sample chapter.`,
+            heading: 'Verify your email',
+            body: para('Enter this code on the free manuscript assessment form to confirm it’s you and send your sample chapter:'),
+            code,
+            footnote: `The code works once and expires in ${CODE_TTL_MIN} minutes. Didn’t request it? You can safely ignore this email.`,
+          }),
         }),
       });
       if (!r.ok) {

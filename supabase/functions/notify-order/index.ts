@@ -12,6 +12,7 @@
 //   WEBHOOK_SECRET   - shared secret matching the webhook header (recommended)
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { buildInvoicePdf, computeTax, invoiceFileName, type InvoiceOrder } from '../_shared/invoice.ts';
+import { emailHtml, detailsTable, para, SITE } from '../_shared/emailLayout.ts';
 
 // Where customers' replies go (the company inbox).
 const SUPPORT_EMAIL = Deno.env.get('SUPPORT_EMAIL') ?? 'info@cursivepublishing.com';
@@ -49,17 +50,7 @@ interface WebhookPayload {
   record?: Order;
 }
 
-const esc = (s: unknown) =>
-  String(s ?? '—')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-
 const inr = (n: unknown) => `₹${Number(n ?? 0).toLocaleString('en-IN')}`;
-
-const row = (label: string, value: unknown) =>
-  `<tr><td style="padding:6px 12px;font-weight:600;color:#555">${esc(label)}</td>` +
-  `<td style="padding:6px 12px;color:#111">${esc(value)}</td></tr>`;
 
 function summaryTable(o: Order): string {
   const item = o.plan
@@ -93,9 +84,7 @@ function summaryTable(o: Order): string {
     ],
     o.ship_phone ? ['Phone', o.ship_phone] : null,
   ].filter(Boolean) as [string, unknown][];
-  return `<table style="border-collapse:collapse;width:100%">${rows
-    .map(([l, v]) => row(l, v))
-    .join('')}</table>`;
+  return detailsTable(rows);
 }
 
 async function sendEmail(opts: {
@@ -143,15 +132,22 @@ async function sendCustomerInvoice(order: Order, apiKey: string, from: string, r
     // Never let an invoice failure block the confirmation email.
     console.error('invoice PDF generation failed:', e);
   }
-  const html = `
-    <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
-      <h2 style="color:#b45309">${resend ? 'Your Cursive invoice' : 'Thank you for your order'}</h2>
-      <p style="color:#333">Hi ${esc(order.ship_name || 'there')}, ${
-        resend ? 'here is a copy of your tax invoice.' : 'we’ve received your order and payment. Our team will be in touch shortly.'
-      } Your GST tax invoice is attached as a PDF. Here’s a summary:</p>
-      ${summaryTable(order)}
-      <p style="color:#888;font-size:12px;margin-top:16px">Cursive — An Imprint of OakBridge · cursivepublishing.com</p>
-    </div>`;
+  const html = emailHtml({
+    preheader: resend ? 'A copy of your Cursive tax invoice is attached.' : 'Payment received — your Cursive project has begun.',
+    greeting: `Hi ${order.ship_name || 'there'},`,
+    heading: resend ? 'Your Cursive invoice' : 'Thank you for your order',
+    body:
+      para(
+        (resend
+          ? 'Here is a copy of your tax invoice.'
+          : 'We’ve received your order and payment — welcome aboard! Your publishing team will reach out in your Project Workspace shortly.') +
+          ' Your GST tax invoice is attached as a PDF. Here’s a summary:',
+      ) + summaryTable(order),
+    ctaNote: resend ? undefined : 'Message your team, review proofs and track progress here:',
+    cta: order.id
+      ? { url: `${SITE}/project?id=${order.id}`, label: 'Open your Project Workspace' }
+      : { url: `${SITE}/account`, label: 'Open my account' },
+  });
   const r = await sendEmail({
     apiKey,
     from: `Cursive <${from}>`,
@@ -259,16 +255,17 @@ Deno.serve(async (req: Request) => {
     // Team notification
     const a = await sendEmail({
       apiKey: RESEND_API_KEY,
-      from: `OakBridge Orders <${NOTIFY_FROM}>`,
+      from: `Cursive Orders <${NOTIFY_FROM}>`,
       to: NOTIFY_TO,
       replyTo: order.email,
       subject: `New order: ${order.plan || 'Custom book'} — ${inr(order.amount)}`,
-      html: `
-        <div style="font-family:Calibri,Carlito,'Segoe UI',Arial,sans-serif;max-width:560px">
-          <h2 style="color:#b45309">New order received</h2>
-          ${summaryTable(order)}
-          <p style="color:#888;font-size:12px;margin-top:16px">Customer: ${esc(order.email)}</p>
-        </div>`,
+      html: emailHtml({
+        internal: true,
+        preheader: `${order.plan || 'Custom book'} — ${inr(order.amount)} paid`,
+        heading: 'New order received',
+        body: summaryTable(order) + para(`Customer email: ${(order.email ?? '—').replace(/</g, '&lt;')}`),
+        cta: { url: `${SITE}/admin`, label: 'Open Admin → Orders' },
+      }),
     });
     if (!a.ok) console.error('team email failed:', a.detail);
     results.admin = a.ok ? 'sent' : a.detail;

@@ -8,7 +8,8 @@
     "build": "vite build && node scripts/prerender-seo.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json"
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "email:templates": "node scripts/push-email-templates.mjs"
   },
   "dependencies": {
     "@sentry/react": "^8.0.0",
