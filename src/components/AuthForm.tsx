@@ -243,6 +243,15 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
         });
         if (signUpError) throw signUpError;
 
+        // Supabase hides whether an email is registered: for an existing,
+        // verified account it returns a user with no identities and sends no
+        // email. Tell the author instead of leaving them waiting for a code.
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setMode('login');
+          setError('An account with this email already exists. Please log in, or use “Forgot password?” to reset it.');
+          return;
+        }
+
         if (data.session) {
           // Email confirmation switched off in Supabase — already signed in.
           await recordReferralIfAny(data.user);

@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { useContent } from '../content/ContentProvider';
 import { go } from '../lib/basePath';
+import { goToLogin } from '../lib/authRedirect';
 import { track } from '../lib/track';
 
 interface Book {
@@ -38,7 +39,7 @@ export default function AuthorHub() {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) go('/login');
+    if (!loading && !user) goToLogin();
   }, [loading, user]);
 
   useEffect(() => {

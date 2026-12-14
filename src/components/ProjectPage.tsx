@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { useContent } from '../content/ContentProvider';
 import { go } from '../lib/basePath';
+import { goToLogin } from '../lib/authRedirect';
+import NotificationBell from './NotificationBell';
 import StageTracker from './StageTracker';
 import ProjectWorkspace from './ProjectWorkspace';
 import { stageLabel } from '../lib/productionStages';
@@ -28,7 +30,7 @@ export default function ProjectPage() {
   const orderId = new URLSearchParams(window.location.search).get('id') || '';
 
   useEffect(() => {
-    if (!loading && !user) go('/login');
+    if (!loading && !user) goToLogin();
   }, [loading, user]);
 
   useEffect(() => {
@@ -65,12 +67,15 @@ export default function ProjectPage() {
             <BookOpen className="w-7 h-7 text-amber-600" />
             <span className="text-lg font-bold text-gray-900">Cursive</span>
           </button>
-          <button
-            onClick={() => go('/account#orders')}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 text-sm"
-          >
-            <ArrowLeft className="w-4 h-4" /> My Orders
-          </button>
+          <div className="flex items-center gap-2">
+            <NotificationBell onNavigate={go} />
+            <button
+              onClick={() => go('/account#orders')}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 text-sm"
+            >
+              <ArrowLeft className="w-4 h-4" /> My Orders
+            </button>
+          </div>
         </div>
       </header>
 

@@ -16,11 +16,13 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { useContent } from '../content/ContentProvider';
 import ProfileEditor from './ProfileEditor';
+import NotificationBell from './NotificationBell';
 import MyRequests from './MyRequests';
 import ManuscriptUpload from './ManuscriptUpload';
 import StageTracker from './StageTracker';
 import { stageLabel } from '../lib/productionStages';
 import { go, withBase } from '../lib/basePath';
+import { goToLogin } from '../lib/authRedirect';
 
 interface Calculation {
   id: string;
@@ -127,7 +129,7 @@ export default function AccountPage() {
 
   useEffect(() => {
     if (!loading && !user) {
-      go('/login');
+      goToLogin();
     }
   }, [loading, user]);
 
@@ -199,6 +201,7 @@ export default function AccountPage() {
             <span className="text-lg font-bold text-gray-900">Cursive</span>
           </button>
           <div className="flex items-center gap-2">
+            <NotificationBell onNavigate={go} />
             <button
               onClick={() => go('/')}
               className="flex items-center space-x-2 px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50"
