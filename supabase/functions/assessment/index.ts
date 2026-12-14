@@ -114,7 +114,7 @@ Deno.serve(async (req: Request) => {
 
       const key = Deno.env.get('RESEND_API_KEY');
       if (!key) return json({ error: 'Email is not configured.' }, 500);
-      const from = Deno.env.get('NOTIFY_FROM') ?? 'orders@oakbridge.in';
+      const from = Deno.env.get('NOTIFY_FROM') ?? 'info@cursivepublishing.com';
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },

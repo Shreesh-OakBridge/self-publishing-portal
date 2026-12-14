@@ -192,7 +192,7 @@ async function handleInvoiceAction(req: Request, body: { action: string; order_i
   if (body.action === 'invoice_email') {
     const key = Deno.env.get('RESEND_API_KEY');
     if (!key) return json({ error: 'RESEND_API_KEY not configured' }, 500);
-    const result = await sendCustomerInvoice(order, key, Deno.env.get('NOTIFY_FROM') ?? 'orders@oakbridge.in', true);
+    const result = await sendCustomerInvoice(order, key, Deno.env.get('NOTIFY_FROM') ?? 'info@cursivepublishing.com', true);
     return json({ ok: result === 'sent', result });
   }
   return json({ error: 'Unknown action' }, 400);
@@ -208,7 +208,7 @@ Deno.serve(async (req: Request) => {
 
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
     const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@cursivepublishing.com';
-    const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') ?? 'orders@oakbridge.in';
+    const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') ?? 'info@cursivepublishing.com';
     const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET');
 
     if (WEBHOOK_SECRET && req.headers.get('x-webhook-secret') !== WEBHOOK_SECRET) {

@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
   try {
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
     const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@cursivepublishing.com';
-    const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') ?? 'orders@oakbridge.in';
+    const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') ?? 'info@cursivepublishing.com';
     const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET');
     // Trim both sides — a stray space/newline on the pasted header value is the
     // most common cause of a silent 401.

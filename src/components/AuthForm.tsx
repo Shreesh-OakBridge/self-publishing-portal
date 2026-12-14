@@ -52,6 +52,8 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [oauthBusy, setOauthBusy] = useState(false);
+  // Email account exists but isn't confirmed yet → offer to resend the link.
+  const [needsConfirm, setNeedsConfirm] = useState(false);
   const [captcha, setCaptcha] = useState('');
   const captchaRef = useRef<TurnstileHandle>(null);
   const [hp, setHp] = useState(''); // honeypot — real people never see or fill it
@@ -94,6 +96,31 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
     if (oauthError) {
       setError(oauthError.message);
       setOauthBusy(false);
+    }
+  };
+
+  const resendConfirmation = async () => {
+    if (!email.trim()) {
+      setError('Enter your email above, then tap resend.');
+      return;
+    }
+    setError('');
+    setInfo('');
+    if (captchaMissing()) return;
+    setBusy(true);
+    try {
+      const { error: resendError } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { captchaToken: captcha || undefined },
+      });
+      if (resendError) throw resendError;
+      setInfo(`Sent a new confirmation link to ${email.trim()}. Check your inbox (and spam), then log in.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not resend the email. Please try again shortly.');
+    } finally {
+      resetCaptcha();
+      setBusy(false);
     }
   };
 
@@ -299,7 +326,8 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
           }
 
           if (!data.session) {
-            setInfo('Account created. Please check your email to confirm, then log in.');
+            setInfo('Account created. Please check your email (and spam folder) to confirm, then log in.');
+            setNeedsConfirm(true);
             setMode('login');
           } else {
             await recordReferralIfAny(data.user);
@@ -314,6 +342,10 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
           options: { captchaToken },
         });
         if (signInError) {
+          if (/not confirmed/i.test(signInError.message)) {
+            setNeedsConfirm(true);
+            throw new Error('Please confirm your email first — use the link we sent you, or resend it below.');
+          }
           const fails = failedLogins + 1;
           setFailedLogins(fails);
           if (fails >= MAX_FAILED_LOGINS) {
@@ -561,6 +593,20 @@ export default function AuthForm({ onAuthenticated, initialMode = 'login', oauth
             Forgot password?
           </button>
         </div>
+      )}
+
+      {mode === 'login' && needsConfirm && (
+        <p className="text-sm text-gray-600 -mt-3 mb-5">
+          Didn’t get the confirmation email?{' '}
+          <button
+            type="button"
+            onClick={resendConfirmation}
+            disabled={busy}
+            className="text-amber-700 font-semibold hover:underline disabled:opacity-50"
+          >
+            Resend it
+          </button>
+        </p>
       )}
 
       {mode === 'forgot' && (

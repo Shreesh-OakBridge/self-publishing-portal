@@ -88,3 +88,19 @@ A healthy log ends with `done { … results: { … 'sent' } }`.
 
 It's shared, so after changing it you must update the `x-webhook-secret` header on
 **all** webhooks in the Step-4 table, or the others start failing with 401.
+
+## Sign-up / password-reset emails (Supabase Auth → custom SMTP)
+
+Supabase's built-in mailer only delivers to members of the Supabase team, so
+real authors never get confirmation or reset emails. Route Auth mail through Resend:
+
+1. Resend → **Domains** → `cursivepublishing.com` must be **Verified** (add its SPF/DKIM
+   records at the DNS host; these use the `send.` subdomain and `resend._domainkey`,
+   so the existing inbox MX for info@cursivepublishing.com is untouched).
+2. Resend → **API Keys** → create a key with *Sending access* (name it `supabase-auth`).
+3. Supabase → **Authentication → Emails → SMTP Settings** → enable custom SMTP:
+   - Sender email `info@cursivepublishing.com`, sender name `Cursive Publishing`
+   - Host `smtp.resend.com`, port `465`, username `resend`, password = the API key
+4. Supabase → **Authentication → Rate Limits** → raise "emails sent per hour" (e.g. 100).
+5. Supabase → **Authentication → URL Configuration** → Site URL `https://cursivepublishing.com`.
+6. Function emails use the same sender: `supabase secrets set NOTIFY_FROM=info@cursivepublishing.com`.

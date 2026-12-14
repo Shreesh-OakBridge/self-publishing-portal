@@ -92,7 +92,7 @@ Deno.serve(async (req: Request) => {
   try {
     const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
     const NOTIFY_TO = Deno.env.get('NOTIFY_TO') ?? 'info@cursivepublishing.com';
-    const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') ?? 'quotes@oakbridge.in';
+    const NOTIFY_FROM = Deno.env.get('NOTIFY_FROM') ?? 'info@cursivepublishing.com';
     const WEBHOOK_SECRET = Deno.env.get('WEBHOOK_SECRET');
 
     if (WEBHOOK_SECRET && req.headers.get('x-webhook-secret') !== WEBHOOK_SECRET) {
