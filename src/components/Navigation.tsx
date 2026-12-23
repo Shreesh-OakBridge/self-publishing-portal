@@ -204,6 +204,11 @@ export default function Navigation() {
               alt={branding.logoAlt || 'Cursive'}
               className="h-9 sm:h-10 w-auto object-contain"
             />
+            <span className="hidden sm:block text-[10px] font-semibold text-amber-600 leading-tight text-left">
+              An Imprint
+              <br />
+              of OakBridge
+            </span>
           </button>
 
           {/* Desktop nav — content-driven (Admin → Navigation Management) */}
