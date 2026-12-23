@@ -13,3 +13,14 @@ export function byPublication<T extends Pick<PortfolioItem, 'year'>>(items: T[])
 /** "Memoir · 2023" style caption. */
 export const bookMeta = (b: Pick<PortfolioItem, 'category' | 'year'>) =>
   [b.category, b.year].filter((x) => x && String(x).trim()).join(' · ');
+
+/** Button text for a title's buy link — names our OakBridge store when it's there. */
+export const buyLabel = (url: string) => (/(^|\.)oakbridge\.in/i.test(safeHost(url)) ? 'Buy on OakBridge' : 'Buy now');
+
+function safeHost(url: string) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+}

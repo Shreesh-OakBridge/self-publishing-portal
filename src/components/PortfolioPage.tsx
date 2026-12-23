@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, ShoppingCart } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
-import { byPublication, bookMeta } from '../lib/portfolio';
+import { byPublication, bookMeta, buyLabel } from '../lib/portfolio';
 
 export default function PortfolioPage() {
   const { portfolio: raw } = useContent();
@@ -80,6 +80,11 @@ export default function PortfolioPage() {
                 <h3 className="font-semibold text-gray-900 leading-tight group-hover:text-amber-700 transition-colors">{book.title}</h3>
                 <p className="text-sm text-gray-500">{book.author}</p>
                 {bookMeta(book) && <p className="text-xs text-amber-700 mt-0.5">{bookMeta(book)}</p>}
+                {book.linkUrl && (
+                  <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white group-hover:bg-amber-700 transition-colors">
+                    <ShoppingCart className="w-3.5 h-3.5" /> {buyLabel(book.linkUrl)}
+                  </span>
+                )}
               </>
             );
             return book.linkUrl ? (

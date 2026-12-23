@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BookOpen, ArrowRight, ShoppingCart } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
-import { byPublication, bookMeta } from '../lib/portfolio';
+import { byPublication, bookMeta, buyLabel } from '../lib/portfolio';
 import { withBase } from '../lib/basePath';
 
 // Homepage portfolio: a large cover grid, filterable by genre, with a "Buy"
@@ -79,9 +79,9 @@ export default function PortfolioSection() {
                   href={book.linkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-2 inline-flex items-center gap-1 self-start text-xs font-semibold text-amber-700 hover:text-amber-900"
+                  className="mt-2 inline-flex items-center gap-1.5 self-start rounded-full bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 transition-colors"
                 >
-                  <ShoppingCart className="w-3.5 h-3.5" /> Buy
+                  <ShoppingCart className="w-3.5 h-3.5" /> {buyLabel(book.linkUrl)}
                 </a>
               )}
             </div>
