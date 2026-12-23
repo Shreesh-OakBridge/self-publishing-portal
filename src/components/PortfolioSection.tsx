@@ -71,18 +71,23 @@ export default function PortfolioSection() {
                   </div>
                 )}
               </div>
-              <h3 className="font-semibold text-gray-900 leading-tight">{book.title}</h3>
+              <h3 className="font-semibold text-gray-900 leading-tight line-clamp-3" title={book.title}>
+                {book.title}
+              </h3>
               <p className="text-sm text-gray-500">{book.author}</p>
               {bookMeta(book) && <p className="text-xs text-amber-700 mt-0.5">{bookMeta(book)}</p>}
+              {/* Pinned to the card bottom so buttons line up across a row. */}
               {book.linkUrl && (
-                <a
-                  href={book.linkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2 inline-flex items-center gap-1.5 self-start rounded-full bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 transition-colors"
-                >
-                  <ShoppingCart className="w-3.5 h-3.5" /> {buyLabel(book.linkUrl)}
-                </a>
+                <div className="mt-auto pt-3">
+                  <a
+                    href={book.linkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 transition-colors"
+                  >
+                    <ShoppingCart className="w-3.5 h-3.5" /> {buyLabel(book.linkUrl)}
+                  </a>
+                </div>
               )}
             </div>
           ))}

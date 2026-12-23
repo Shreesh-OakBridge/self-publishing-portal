@@ -77,22 +77,30 @@ export default function PortfolioPage() {
                     </div>
                   )}
                 </div>
-                <h3 className="font-semibold text-gray-900 leading-tight group-hover:text-amber-700 transition-colors">{book.title}</h3>
+                <h3
+                  className="font-semibold text-gray-900 leading-tight line-clamp-3 group-hover:text-amber-700 transition-colors"
+                  title={book.title}
+                >
+                  {book.title}
+                </h3>
                 <p className="text-sm text-gray-500">{book.author}</p>
                 {bookMeta(book) && <p className="text-xs text-amber-700 mt-0.5">{bookMeta(book)}</p>}
+                {/* Pinned to the card bottom so buttons line up across a row. */}
                 {book.linkUrl && (
-                  <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white group-hover:bg-amber-700 transition-colors">
-                    <ShoppingCart className="w-3.5 h-3.5" /> {buyLabel(book.linkUrl)}
-                  </span>
+                  <div className="mt-auto pt-3">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white group-hover:bg-amber-700 transition-colors">
+                      <ShoppingCart className="w-3.5 h-3.5" /> {buyLabel(book.linkUrl)}
+                    </span>
+                  </div>
                 )}
               </>
             );
             return book.linkUrl ? (
-              <a key={i} href={book.linkUrl} target="_blank" rel="noopener noreferrer" className="group cursor-pointer">
+              <a key={i} href={book.linkUrl} target="_blank" rel="noopener noreferrer" className="group cursor-pointer flex flex-col h-full">
                 {inner}
               </a>
             ) : (
-              <div key={i} className="group">
+              <div key={i} className="group flex flex-col h-full">
                 {inner}
               </div>
             );
