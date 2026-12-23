@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
+import { byPublication, bookMeta } from '../lib/portfolio';
 
 export default function PortfolioPage() {
-  const { portfolio } = useContent();
+  const { portfolio: raw } = useContent();
+  // Newest publication first (year from Admin → Portfolio).
+  const portfolio = useMemo(() => ({ ...raw, items: byPublication(raw.items) }), [raw]);
   const [active, setActive] = useState('All');
 
   // Category filter chips (built from the portfolio items).
@@ -76,7 +79,7 @@ export default function PortfolioPage() {
                 </div>
                 <h3 className="font-semibold text-gray-900 leading-tight group-hover:text-amber-700 transition-colors">{book.title}</h3>
                 <p className="text-sm text-gray-500">{book.author}</p>
-                {book.category && <p className="text-xs text-amber-700 mt-0.5">{book.category}</p>}
+                {bookMeta(book) && <p className="text-xs text-amber-700 mt-0.5">{bookMeta(book)}</p>}
               </>
             );
             return book.linkUrl ? (

@@ -411,6 +411,8 @@ export interface PortfolioItem {
   coverUrl: string;
   coverAlt?: string;
   linkUrl: string;
+  // Publication year, e.g. "2025". Portfolio is shown newest first.
+  year?: string;
 }
 
 export interface PortfolioContent {

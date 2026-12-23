@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BookOpen, ArrowRight, ShoppingCart } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
+import { byPublication, bookMeta } from '../lib/portfolio';
 import { withBase } from '../lib/basePath';
 
 // Homepage portfolio: a large cover grid, filterable by genre, with a "Buy"
@@ -8,7 +9,9 @@ import { withBase } from '../lib/basePath';
 const HOME_LIMIT = 12;
 
 export default function PortfolioSection() {
-  const { portfolio } = useContent();
+  const { portfolio: raw } = useContent();
+  // Newest publication first (year from Admin → Portfolio).
+  const portfolio = useMemo(() => ({ ...raw, items: byPublication(raw.items) }), [raw]);
   const [genre, setGenre] = useState('All');
 
   const genres = useMemo(() => {
@@ -70,7 +73,7 @@ export default function PortfolioSection() {
               </div>
               <h3 className="font-semibold text-gray-900 leading-tight">{book.title}</h3>
               <p className="text-sm text-gray-500">{book.author}</p>
-              {book.category && <p className="text-xs text-amber-700 mt-0.5">{book.category}</p>}
+              {bookMeta(book) && <p className="text-xs text-amber-700 mt-0.5">{bookMeta(book)}</p>}
               {book.linkUrl && (
                 <a
                   href={book.linkUrl}

@@ -104,7 +104,7 @@ const LIST_ITEM_SHAPES: Record<string, Record<string, Json>> = {
     items: { quote: '', name: '', role: '', rating: 5, date: '', photoUrl: '', photoAlt: '', coverUrl: '', coverAlt: '' },
   },
   portfolio: {
-    items: { title: '', author: '', category: '', coverUrl: '', coverAlt: '', linkUrl: '' },
+    items: { title: '', author: '', category: '', year: '', coverUrl: '', coverAlt: '', linkUrl: '' },
   },
 };
 
@@ -380,8 +380,10 @@ function Field({
         <div className={label ? 'pl-3 border-l-2 border-amber-200 space-y-1' : 'space-y-1'}>
           {[
             ...Object.entries(obj),
-            // Show a "date" field even on items saved before it existed.
-            ...(shapeObj && 'date' in shapeObj && !('date' in obj) ? ([['date', '']] as [string, Json][]) : []),
+            // Show newer fields (e.g. date, year) even on items saved before they existed.
+            ...(shapeObj
+              ? Object.entries(shapeObj).filter(([k, d]) => !(k in obj) && typeof d === 'string')
+              : []),
           ].map(([k, v]) => {
             const media = MEDIA_FIELDS[k];
             if (k === 'date') {

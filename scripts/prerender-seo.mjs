@@ -205,7 +205,14 @@ function bodyFor(route, post) {
     h.push(`<h1>${esc(c.getStarted.heading)}</h1><p>${esc(c.getStarted.subheading)}</p>`);
   } else if (route === '/portfolio') {
     h.push(`<h1>${esc(c.portfolio.heading)}</h1><p>${esc(c.portfolio.subheading)}</p>`);
-    h.push(ul(c.portfolio.items.map((b) => `<em>${esc(b.title)}</em> by ${esc(b.author)}${b.category ? ` (${esc(b.category)})` : ''}`)));
+    h.push(
+      ul(
+        c.portfolio.items
+          .map((b, i) => ({ b, i, y: parseInt(b.year, 10) || 0 }))
+          .sort((x, z) => z.y - x.y || x.i - z.i)
+          .map(({ b }) => `<em>${esc(b.title)}</em> by ${esc(b.author)}${b.category || b.year ? ` (${esc([b.category, b.year].filter(Boolean).join(', '))})` : ''}`),
+      ),
+    );
   } else if (route === '/testimonials') {
     h.push(`<h1>${esc(c.testimonials.heading)}</h1><p>${esc(c.testimonials.subheading)}</p>`);
     h.push(
