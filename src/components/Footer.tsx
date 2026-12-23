@@ -65,11 +65,6 @@ export default function Footer() {
                 alt={branding.logoAlt || 'Cursive'}
                 className="h-10 w-auto object-contain"
               />
-              <span className="text-[11px] font-semibold text-amber-500 leading-tight">
-                An Imprint
-                <br />
-                of OakBridge
-              </span>
             </div>
             <p className="text-gray-400 text-sm leading-relaxed max-w-xs">{footer.tagline}</p>
 

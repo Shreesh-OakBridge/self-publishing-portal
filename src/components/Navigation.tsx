@@ -23,6 +23,9 @@ import { linkKind, navigateToSection, serviceAnchor } from '../lib/navLinks';
 import { useCurrentPlan } from '../lib/useCurrentPlan';
 import UpgradeNudge, { UpgradeRequestModal } from './UpgradeNudge';
 import NotificationBell from './NotificationBell';
+import { WhatsAppIcon } from './WhatsAppButton';
+import { whatsappUrl } from '../lib/whatsapp';
+import { track } from '../lib/track';
 import { useWorkspaces } from '../lib/notifications';
 
 export default function Navigation() {
@@ -34,7 +37,10 @@ export default function Navigation() {
   // Index of the service row currently showing its second-level (child) flyout.
   const [openChild, setOpenChild] = useState<number | null>(null);
   const { user, isAdmin, signOut } = useAuth();
-  const { branding, services, navigation, pricing } = useContent();
+  const content = useContent();
+  const { branding, services, navigation, pricing } = content;
+  // Visitors who aren't signed in reach us on WhatsApp (members use the Project Workspace).
+  const waUrl = whatsappUrl(content);
   // Signed-in authors (not admins): no Services menu, and the Plans tab becomes
   // their highlighted current plan with an upgrade nudge.
   const isMember = !!user && !isAdmin;
@@ -195,11 +201,6 @@ export default function Navigation() {
               alt={branding.logoAlt || 'Cursive'}
               className="h-9 sm:h-10 w-auto object-contain"
             />
-            <span className="hidden sm:block text-[10px] font-semibold text-amber-600 leading-tight text-left">
-              An Imprint
-              <br />
-              of OakBridge
-            </span>
           </button>
 
           {/* Desktop nav — content-driven (Admin → Navigation Management) */}
@@ -408,6 +409,19 @@ export default function Navigation() {
               </>
             ) : (
               <>
+                {waUrl && (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => track('click_event', { label: 'whatsapp_header' })}
+                    title="Chat with us on WhatsApp"
+                    className="inline-flex items-center gap-2 border-2 border-[#25D366] text-[#128C7E] px-3 lg:px-4 py-2 rounded-full font-semibold hover:bg-[#25D366] hover:text-white transition-colors"
+                  >
+                    <WhatsAppIcon className="w-5 h-5" />
+                    <span className="hidden lg:inline">WhatsApp</span>
+                  </a>
+                )}
                 <button onClick={() => goTo('/login')} className="text-gray-700 hover:text-amber-600 font-medium transition-colors">
                   Log In
                 </button>
@@ -498,6 +512,17 @@ export default function Navigation() {
                 </>
               ) : (
                 <>
+                  {waUrl && (
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => track('click_event', { label: 'whatsapp_mobile_menu' })}
+                      className="flex w-full items-center justify-center gap-2 bg-[#25D366] text-white px-6 py-2.5 rounded-full font-semibold hover:bg-[#1ebe5b]"
+                    >
+                      <WhatsAppIcon className="w-5 h-5" /> Chat on WhatsApp
+                    </a>
+                  )}
                   <button
                     onClick={() => goTo('/login')}
                     className="block w-full text-center border border-gray-300 text-gray-700 px-6 py-2.5 rounded-full hover:bg-gray-50 font-medium"

@@ -41,6 +41,7 @@ const { defaultContent } = await imp('src/content/defaults.js');
 const { deepMerge } = await imp('src/content/merge.js');
 const seo = await imp('src/lib/seoCore.js');
 const { hideAddOnPrice: hap } = await imp('src/lib/addonPrice.js');
+const fmtDays = (d) => (d % 7 === 0 ? `${d / 7} week${d === 7 ? '' : 's'}` : `${d} days`);
 const { SITE_URL, SITE_NAME, DEFAULT_IMAGE, buildSeo, siteJsonLd, pageJsonLd, indexableRoutes, plainText, isQuotePrice } = seo;
 
 // ── 2. Live content from Supabase (optional) ───────────────────────────
@@ -136,7 +137,7 @@ function plansHtml(full) {
     .map(
       (p) =>
         `<h3>${esc(p.name)} — ${esc(planPrice(p))}</h3><p>${esc(p.tagline)}. Print royalty ${esc(p.royaltyRate)}% of net sales; eBook royalty 100%.${
-          p.turnaroundDays ? ` Turnaround: ${esc(p.turnaroundDays)} days.` : ''
+          p.turnaroundDays ? ` Turnaround: ${esc(fmtDays(p.turnaroundDays))}.` : ''
         }</p>${full ? ul(p.features.map((f) => esc(hap(f)))) : ''}`,
     )
     .join('');
@@ -320,7 +321,7 @@ const llms = `# ${SITE_NAME} — Professional Self-Publishing in India (an impri
 Key facts:
 - Plans: ${c.pricing.plans.map((p) => `${p.name} ${planPrice(p)}`).join('; ')}.
 - Print royalty (share of net sales = MRP minus store commission, print cost and GST): ${royaltyLine}. eBook royalty: 100% of net receipts on every plan.
-- ${fixedPlans.find((p) => p.turnaroundDays) ? `Fastest turnaround: ${fixedPlans.find((p) => p.turnaroundDays).turnaroundDays} days on the ${fixedPlans.find((p) => p.turnaroundDays).name} plan.` : ''}
+- ${fixedPlans.find((p) => p.turnaroundDays) ? `Fastest turnaround: ${fmtDays(fixedPlans.find((p) => p.turnaroundDays).turnaroundDays)} on the ${fixedPlans.find((p) => p.turnaroundDays).name} plan.` : ''}
 - ISBN included on every plan; authors retain 100% rights.
 - Free manuscript assessment: send a sample chapter from the homepage, no account needed.
 
@@ -357,7 +358,7 @@ ${SITE_NAME} is a self-publishing service and an imprint of OakBridge Publishing
 ${c.pricing.plans
   .map(
     (p) =>
-      `### ${p.name} — ${planPrice(p)}\n${p.tagline}. Print royalty ${p.royaltyRate}% of net sales, eBook royalty 100%.${p.turnaroundDays ? ` Turnaround ${p.turnaroundDays} days.` : ''}\n${p.features.map((f) => `- ${hap(f)}`).join('\n')}`,
+      `### ${p.name} — ${planPrice(p)}\n${p.tagline}. Print royalty ${p.royaltyRate}% of net sales, eBook royalty 100%.${p.turnaroundDays ? ` Turnaround ${fmtDays(p.turnaroundDays)}.` : ''}\n${p.features.map((f) => `- ${hap(f)}`).join('\n')}`,
   )
   .join('\n\n')}
 

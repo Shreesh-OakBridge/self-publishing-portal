@@ -616,7 +616,7 @@ export const defaultContent: SiteContent = {
   },
   milestones: {
     eyebrow: 'How it works',
-    heading: 'From manuscript to bookshelf in 21 days',
+    heading: 'From manuscript to bookshelf in 3 weeks',
     headingInfo: 'Applicable in case of the Starter plan.',
     subheading: 'A clear, step-by-step path with a relationship manager beside you at every stage.',
     steps: [
@@ -629,7 +629,7 @@ export const defaultContent: SiteContent = {
     ],
     stats: [
       { value: '30+', label: 'years of OakBridge publishing experience' },
-      { value: '21 days', label: 'time to publish', info: 'Applicable in case of the Starter plan.' },
+      { value: '3 weeks', label: 'time to publish', info: 'Applicable in case of the Starter plan.' },
       { value: 'Up to 80%', label: 'print royalty' },
       { value: '100%', label: 'rights stay with you' },
     ],
@@ -798,7 +798,7 @@ export const defaultContent: SiteContent = {
           'Sold on Amazon India + Kindle',
           '80% print royalty · 100% eBook royalty',
           'Marketing available as add-ons',
-          'Ready in 21 days',
+          'Ready in 3 weeks',
         ],
       },
       {
@@ -999,7 +999,7 @@ export const defaultContent: SiteContent = {
         group: 'Service & Support',
         rows: [
           { label: 'Dedicated relationship manager', values: ['✓', '✓', '✓', '✓'] },
-          { label: 'Estimated turnaround', values: ['21 days', '4 weeks', '6–8 weeks', '8–10 weeks'] },
+          { label: 'Estimated turnaround', values: ['3 weeks', '4 weeks', '6–8 weeks', '8–10 weeks'] },
           {
             label: 'Post-publishing support',
             values: ['Through your relationship manager (chargeable)', '1 month', '2 months', '6 months'],
