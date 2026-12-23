@@ -320,6 +320,9 @@ export interface PagesContent {
 export interface FaqItem {
   question: string;
   answer: string;
+  // Groups questions under a heading on the FAQ page, e.g. "Marketing" or
+  // "Distribution". Blank = General.
+  category?: string;
 }
 
 export interface FaqContent {
@@ -623,11 +626,12 @@ export const defaultContent: SiteContent = {
     eyebrow: 'How it works',
     heading: 'From manuscript to bookshelf in 3 weeks',
     headingInfo: 'Applicable in case of the Starter plan.',
-    subheading: 'A clear, step-by-step path with a relationship manager beside you at every stage.',
+    subheading:
+      'A clear, step-by-step path with a relationship manager beside you. Here is what happens, and when, for a typical 150-page book.',
     steps: [
       { title: 'Free manuscript assessment', desc: 'Send a sample chapter. We review it and recommend the right plan.', icon: 'FileText' },
       { title: 'Editing', desc: 'Copyediting and proofreading, with your approval on every change.', icon: 'Edit3' },
-      { title: 'Cover & interior design', desc: 'Cover concepts and typesetting, designed around your book.', icon: 'Palette' },
+      { title: 'Cover & interior design', desc: 'Cover concepts and designing run alongside editing.', icon: 'Palette' },
       { title: 'Proofs & approval', desc: 'You check the final pages and cover before anything is printed.', icon: 'CheckCircle' },
       { title: 'ISBN, print & listing', desc: 'ISBN, barcode, printing and listing on Amazon, Flipkart and Kindle.', icon: 'BookOpen' },
       { title: 'Launch & royalties', desc: 'Your book goes live. Track sales and royalties in your author hub.', icon: 'Rocket' },
@@ -701,15 +705,15 @@ export const defaultContent: SiteContent = {
     headlineLine1: 'Your Story,',
     headlineLine2: 'Beautifully Published',
     subheading:
-      "Cursive Publishing brings your literary dreams to life with 30+ years of industry expertise. We're not just a publishing service—we're your partner in creating lasting impact.",
-    primaryCta: 'Get Started',
+      "At Cursive Publishing, we help authors turn their ideas and manuscripts into professionally published books. Backed by OakBridge Publishing's years of industry experience, we provide end-to-end self-publishing solutions, guiding you through every step of the journey—from manuscript to finished book.",
+    primaryCta: 'Start Your Publishing Journey Today',
     secondaryCta: 'View Plans',
     imageUrl: '',
     cards: [
       {
         title: '30+ Years Experience',
         description:
-          'Our veteran founders bring decades of publishing wisdom to every project, ensuring your book meets industry standards.',
+          'With decades of collective experience, our founders bring deep industry knowledge and publishing expertise to every project, ensuring your book receives the professional attention it deserves.',
       },
       {
         title: 'Full-Service Publishing',
@@ -1693,6 +1697,7 @@ export const defaultContent: SiteContent = {
     subtitle: 'Answers to the questions authors ask us most.',
     items: [
       {
+        category: '',
         question: 'Who owns the rights to my book?',
         answer:
           'You do. Cursive authors retain 100% of their rights and creative control. We publish on your behalf—we never take ownership of your work.',
@@ -1705,7 +1710,7 @@ export const defaultContent: SiteContent = {
       {
         question: 'How are royalties calculated and paid?',
         answer:
-          'You keep 100% of net receipts on eBooks, and 80% (Starter), 70% (Elevate), 60% (Professional) or 50% (Custom) of net sales on print. Net sales means MRP less the store’s commission, print cost and GST. Royalties are paid by bank transfer — quarterly on Starter and Elevate, annually on Professional and Custom. Try the royalty calculator to see what you would earn per copy.',
+          'You keep 100% of net receipts on eBooks, and 80% (Starter), 70% (Elevate), 60% (Professional) or 50% (Custom) of net sales on print. Net sales means MRP less the store’s commission, print cost and GST. Royalties are paid by bank transfer — quarterly on Starter and Elevate, annually on Professional and Custom.',
       },
       {
         question: 'Do you offer editing for manuscripts in languages other than English?',
@@ -1716,6 +1721,116 @@ export const defaultContent: SiteContent = {
         question: 'Can I customise my book’s size, paper, and binding?',
         answer:
           'Yes. Use our book customiser to choose trim size, interior colour, paper, binding, cover finish, and layout, with a real-time price estimate.',
+      },
+      // ── Marketing FAQs ──
+      {
+        category: 'Marketing',
+        question: "What marketing support is included in the publishing packages?",
+        answer:
+          "Marketing support varies by package. Elevate includes 4 social media posts and 10 days of Amazon Ads. Professional includes 8 social media posts, 30 days of Amazon Ads, Amazon Author Page setup and influencer marketing support. Custom includes 12 social media posts, monthly content for 3 months, 45 days of Amazon Ads, Amazon Author Page setup and influencer marketing support.",
+      },
+      {
+        category: 'Marketing',
+        question: "Will my book be promoted on social media?",
+        answer:
+          "Yes. Depending on your selected package, we provide social media promotional support through a specified number of posts. Elevate includes 4 posts, Professional includes 8 posts, and Custom includes 12 posts along with monthly content for 3 months.",
+      },
+      {
+        category: 'Marketing',
+        question: "What is Amazon Ads, and how will it help my book?",
+        answer:
+          "Amazon Ads is a paid advertising service that helps improve your book's visibility among potential readers on Amazon. Advertising support is included for 10 days in Elevate, 30 days in Professional and 45 days in Custom.",
+      },
+      {
+        category: 'Marketing',
+        question: "Will I get an Amazon Author Page?",
+        answer:
+          "Amazon Author Page setup is included in the Professional and Custom packages. Authors opting for Starter or Elevate can avail of this service separately as an add-on.",
+      },
+      {
+        category: 'Marketing',
+        question: "Does Cursive Publishing provide influencer marketing support?",
+        answer:
+          "Yes. Influencer marketing support is included in the Professional and Custom packages. Authors opting for Starter or Elevate can avail of this service separately as an add-on.",
+      },
+      {
+        category: 'Marketing',
+        question: "Can I purchase additional marketing services beyond my selected package?",
+        answer:
+          "Yes. You can explore additional marketing services depending on your promotional requirements. Our team can help you identify suitable options and provide a customised quotation.",
+      },
+      // ── Distribution FAQs ──
+      {
+        category: 'Distribution',
+        question: "Where will my book be available for purchase?",
+        answer:
+          "Your book's availability depends on the publishing package selected. Our distribution channels include Amazon, Flipkart, the Cursive Store, the OakBridge e-book store and selected offline bookstores, depending on the package.",
+      },
+      {
+        category: 'Distribution',
+        question: "Will my book be available on Amazon?",
+        answer:
+          "Yes. All four packages include eBook distribution through Amazon Kindle and the OakBridge e-book store. Print-on-demand availability varies by package, with options ranging from Amazon India to global distribution.",
+      },
+      {
+        category: 'Distribution',
+        question: "Will my book be available on Flipkart?",
+        answer:
+          "Flipkart print-on-demand distribution is included in the Elevate and Professional packages, along with availability through the Cursive Store in India. Other packages may explore additional distribution arrangements separately.",
+      },
+      {
+        category: 'Distribution',
+        question: "What is print-on-demand publishing?",
+        answer:
+          "Print-on-demand is a publishing model in which copies of a book are printed when an order is placed, rather than printing and maintaining a large inventory in advance. This allows readers to purchase books through supported online platforms without requiring a large initial print run.",
+      },
+      {
+        category: 'Distribution',
+        question: "Will my book be available in physical bookstores?",
+        answer:
+          "Offline bookstore distribution is available as an add-on under the Starter and Elevate packages. The Professional package includes distribution through selected bookstores in the author's city, while the Custom package includes distribution through selected bookstores across India.",
+      },
+      {
+        category: 'Distribution',
+        question: "Can my book be distributed to libraries and institutions?",
+        answer:
+          "Yes. Library and institutional distribution is included in the Elevate, Professional and Custom packages. It is available as an add-on under the Starter package.",
+      },
+      {
+        category: 'Distribution',
+        question: "Will my book be available internationally?",
+        answer:
+          "The Professional package includes global Amazon print-on-demand distribution, while the Custom package includes global print-on-demand distribution. International availability is subject to the platforms' geographical coverage and applicable terms.",
+      },
+      {
+        category: 'Distribution',
+        question: "Can I order additional copies of my book?",
+        answer:
+          "Yes. Authors can purchase additional copies at discounted rates. The Starter package offers a 35% discount on the MRP, while the other packages offer a 35% discount on paperback copies and a 40% discount on hardback copies.",
+      },
+      {
+        category: 'Distribution',
+        question: "How will readers receive their orders?",
+        answer:
+          "For books sold through supported online distribution channels, fulfilment is handled through the respective platform's delivery arrangements. For additional author copies and other direct orders, our team can coordinate the applicable printing and delivery arrangements.",
+      },
+      {
+        category: 'Distribution',
+        question: "Will Cursive Publishing guarantee a certain number of book sales?",
+        answer:
+          "No. While we provide distribution and marketing support to improve your book's visibility and reach, we do not guarantee a specific number of sales. Actual sales depend on factors such as readership, subject matter, pricing, market demand and promotional efforts.",
+      },
+      {
+        category: 'Distribution',
+        question: "Can I choose additional distribution channels beyond those included in my package?",
+        answer:
+          "Yes. Authors can discuss additional distribution requirements with our team. Depending on the channel and scope of distribution, additional charges may apply.",
+      },
+      {
+        category: 'Distribution',
+        question: "Will I receive regular updates on my book's sales?",
+        answer:
+          "Yes. Sales and royalty updates are provided according to the selected publishing package. Starter and Elevate authors receive quarterly updates, while Professional and Custom authors receive annual updates.",
       },
     ],
   },

@@ -27,6 +27,7 @@ import { WhatsAppIcon } from './WhatsAppButton';
 import { whatsappUrl } from '../lib/whatsapp';
 import { track } from '../lib/track';
 import { useWorkspaces } from '../lib/notifications';
+import { isHiddenLink } from '../lib/features';
 
 export default function Navigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -52,7 +53,9 @@ export default function Navigation() {
   const showNudgeDot = !!myPlan && !!planInfo.nextPlan && pricing.upgradeNudge.enabled;
   const [planOpen, setPlanOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const headerItems = navigation.header.filter((it) => it.enabled && !(isMember && it.url === '/services'));
+  const headerItems = navigation.header.filter(
+    (it) => it.enabled && !isHiddenLink(it.url) && !(isMember && it.url === '/services'),
+  );
   const requestUpgrade = () => {
     setPlanOpen(false);
     setIsMenuOpen(false);

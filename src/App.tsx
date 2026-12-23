@@ -37,6 +37,7 @@ import StaticPage from './components/StaticPage';
 import GetStarted from './components/GetStarted';
 import AuthorDashboard from './components/AuthorDashboard';
 import Breadcrumbs from './components/Breadcrumbs';
+import { FEATURES } from './lib/features';
 
 // Heavy / rarely-first-hit routes are code-split so they don't ship in the
 // initial public bundle — each downloads on demand when its route is opened.
@@ -101,7 +102,7 @@ function HomePage() {
     portfolio: () => <PortfolioSection />,
     milestones: () => <HomeMilestones />,
     paths: () => <HomePaths />,
-    royalty: () => <RoyaltyEstimator />,
+    royalty: () => (FEATURES.royaltyCalculator ? <RoyaltyEstimator /> : null),
     faq: () => <HomeFaq />,
     editorialSample: () => <EditorialSample />,
     testimonials: () => <Testimonials />,
@@ -195,6 +196,11 @@ function App() {
   if (path === '/quote') {
     window.history.replaceState(null, '', withBase('/customize') + window.location.search);
     path = '/customize';
+  }
+  // Royalty calculator is temporarily hidden (client review) → Plans page.
+  if (path === '/royalty-calculator' && !FEATURES.royaltyCalculator) {
+    window.history.replaceState(null, '', withBase('/plans'));
+    path = '/plans';
   }
   if (path === '/pricing') {
     window.history.replaceState(null, '', withBase('/plans') + window.location.search + window.location.hash);

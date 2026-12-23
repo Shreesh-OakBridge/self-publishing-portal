@@ -279,7 +279,16 @@ function Field({
     const shapeItem = Array.isArray(shape) && shape.length > 0 ? shape[0] : undefined;
     const addItem = () => {
       const template = items.length > 0 ? items[0] : shapeItem ?? '';
-      onChange([...items, blankFromTemplate(template)]);
+      const blank = blankFromTemplate(template);
+      // Portfolio books (title + author + cover): a new upload goes to the TOP
+      // with this year, so it shows first on the site (newest first).
+      const isBook = (t: Json | undefined) =>
+        !!t && typeof t === 'object' && !Array.isArray(t) && 'author' in t && 'coverUrl' in t;
+      if (isBook(template) && blank && typeof blank === 'object' && !Array.isArray(blank)) {
+        onChange([{ ...blank, year: String(new Date().getFullYear()) }, ...items]);
+        return;
+      }
+      onChange([...items, blank]);
     };
     const removeItem = (i: number) => onChange(items.filter((_, idx) => idx !== i));
     const reorder = (from: number, to: number) => onChange(moveItem(items, from, to));

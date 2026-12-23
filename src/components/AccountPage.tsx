@@ -23,6 +23,7 @@ import StageTracker from './StageTracker';
 import { stageLabel } from '../lib/productionStages';
 import { go, withBase } from '../lib/basePath';
 import { goToLogin } from '../lib/authRedirect';
+import { FEATURES } from '../lib/features';
 
 interface Calculation {
   id: string;
@@ -118,6 +119,7 @@ export default function AccountPage() {
   const [editingProfile, setEditingProfile] = useState(false);
   const [tab, setTab] = useState<TabKey>(() => {
     const h = typeof window !== 'undefined' ? window.location.hash.replace('#', '') : '';
+    if (h === 'royalty' && !FEATURES.royaltyCalculator) return 'profile';
     return TABS.some((t) => t.key === h) ? (h as TabKey) : 'profile';
   });
 
@@ -238,7 +240,11 @@ export default function AccountPage() {
             </div>
             <nav className="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible -mx-4 px-4 md:mx-0 md:px-0 pb-1 md:pb-0">
               {/* Legacy quote requests: shown only to authors who have some. */}
-              {TABS.filter((t) => t.key !== 'quotes' || quotes.length > 0 || tab === 'quotes').map(({ key, label, icon: Icon }) => {
+              {TABS.filter(
+                (t) =>
+                  (t.key !== 'quotes' || quotes.length > 0 || tab === 'quotes') &&
+                  (t.key !== 'royalty' || FEATURES.royaltyCalculator),
+              ).map(({ key, label, icon: Icon }) => {
                 const active = tab === key;
                 return (
                   <button

@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { BookOpen, ShoppingCart } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
-import { byPublication, bookMeta, buyLabel } from '../lib/portfolio';
+import { portfolioForDisplay, bookMeta, buyLabel } from '../lib/portfolio';
 
 export default function PortfolioPage() {
   const { portfolio: raw } = useContent();
   // Newest publication first (year from Admin → Portfolio).
-  const portfolio = useMemo(() => ({ ...raw, items: byPublication(raw.items) }), [raw]);
+  // One filter button per category, even if spelled differently (Non Fiction / Non-Fiction).
+  const portfolio = useMemo(() => ({ ...raw, items: portfolioForDisplay(raw.items) }), [raw]);
   const [active, setActive] = useState('All');
 
   // Category filter chips (built from the portfolio items).

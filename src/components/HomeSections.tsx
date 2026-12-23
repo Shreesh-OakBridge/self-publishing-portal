@@ -154,7 +154,8 @@ export function RoyaltyEstimator() {
 // Homepage FAQ — the first few questions, with a link to the full page.
 export function HomeFaq() {
   const { faq } = useContent();
-  const items = faq.items.slice(0, 8);
+  // Homepage shows general questions; Marketing / Distribution live on /faq.
+  const items = faq.items.filter((f) => !(f.category || '').trim()).slice(0, 8);
   if (!items.length) return null;
   return (
     <section id="faq" className="py-20 px-4 bg-white">

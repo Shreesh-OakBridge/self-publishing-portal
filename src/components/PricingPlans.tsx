@@ -12,6 +12,7 @@ import { PlanComparison, PlanAddOns, PlanFaq, PlanImprints } from './PlanSection
 import { planIcon, planColor } from '../lib/planStyle';
 import { UpgradeRequestModal } from './UpgradeNudge';
 import { useCurrentPlan } from '../lib/useCurrentPlan';
+import { FEATURES } from '../lib/features';
 
 // Number of features shown before the list collapses (cards carry the 6
 // headline deliverables; the full detail lives in the comparison table).
@@ -325,6 +326,7 @@ export default function PricingPlans() {
         <PlanAddOns />
         <PlanFaq />
 
+        {FEATURES.imprintsSection && (
         <PlanImprints
           currentPlan={planInfo.plan?.name ?? null}
           onViewPlan={(name) => {
@@ -333,6 +335,7 @@ export default function PricingPlans() {
             else setDetailPlan(pricing.plans.find((p) => p.name === name) ?? null);
           }}
         />
+        )}
 
         <p className="text-center text-sm text-gray-500 mt-10">
           Want to choose paper, cover and size, and see your timeline?{' '}

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { supabase } from '../lib/supabase';
 import { defaultContent, SiteContent } from './defaults';
 import { deepMerge } from './merge';
+import { applyPendingContent } from './pendingContent';
 
 interface ContentContextValue {
   content: SiteContent;
@@ -36,7 +37,8 @@ export function ContentProvider({ children }: { children: ReactNode }) {
               };
             }
           }
-          setContent(merged);
+          // Preview deployments also show the client's pending text changes.
+          setContent(applyPendingContent(merged));
         }
       } catch (err) {
         // Fall back to defaults silently — the site still renders fully.

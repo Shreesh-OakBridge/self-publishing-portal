@@ -6,6 +6,7 @@ import type { NavLink } from '../content/defaults';
 import { supabase } from '../lib/supabase';
 import { withBase } from '../lib/basePath';
 import { linkKind, navigateToSection } from '../lib/navLinks';
+import { isHiddenLink } from '../lib/features';
 
 export default function Footer() {
   const { footer, branding, navigation } = useContent();
@@ -94,7 +95,7 @@ export default function Footer() {
                 <h4 className={heading}>{col.heading}</h4>
                 <ul className="space-y-3 text-sm">
                   {col.links
-                    .filter((l) => l.enabled)
+                    .filter((l) => l.enabled && !isHiddenLink(l.url))
                     .map((l, i) => (
                       <li key={`${l.label}-${i}`}>
                         <FooterLink item={l} />

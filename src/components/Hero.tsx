@@ -1,7 +1,7 @@
 import { Feather, Sparkles, BookOpen } from 'lucide-react';
 import { useContent } from '../content/ContentProvider';
-import { go } from '../lib/basePath';
 import { track } from '../lib/track';
+import { navigateToSection } from '../lib/navLinks';
 
 const cardIcons = [Feather, Sparkles, BookOpen];
 const cardGradients = [
@@ -13,9 +13,14 @@ const cardGradients = [
 export default function Hero() {
   const { hero } = useContent();
 
-  const goToJourneys = () => {
-    track('click_event', { label: 'hero_primary_cta', destination: 'get-started' });
-    go('/get-started');
+  // Main hero button → the enquiry form (Contact section on the homepage).
+  const goToEnquiry = () => {
+    track('click_event', { label: 'hero_primary_cta', destination: 'enquiry-form' });
+    navigateToSection('contact');
+    // Put the cursor in the form's first field once it has scrolled into view.
+    window.setTimeout(() => {
+      document.querySelector<HTMLInputElement>('#contact input:not([type=hidden]):not([tabindex="-1"]), #contact textarea')?.focus({ preventScroll: true });
+    }, 700);
   };
 
   return (
@@ -35,8 +40,9 @@ export default function Hero() {
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
             <button
-              onClick={goToJourneys}
-              className="bg-gradient-to-r from-amber-600 to-amber-800 text-white px-8 py-4 rounded-full text-lg font-semibold hover:from-amber-700 hover:to-amber-900 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-1"
+              type="button"
+              onClick={goToEnquiry}
+              className="w-full sm:w-auto cursor-pointer bg-gradient-to-r from-amber-600 to-amber-800 text-white px-8 py-4 rounded-full text-lg font-semibold hover:from-amber-700 hover:to-amber-900 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-1"
             >
               {hero.primaryCta}
             </button>
