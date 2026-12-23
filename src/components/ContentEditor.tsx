@@ -101,7 +101,7 @@ const MEDIA_FIELDS: Record<string, { label: string; accept: 'image' | 'video' | 
 // entry (not a bare string). Keyed by section, then by list field name.
 const LIST_ITEM_SHAPES: Record<string, Record<string, Json>> = {
   testimonials: {
-    items: { quote: '', name: '', role: '', rating: 5, photoUrl: '', photoAlt: '', coverUrl: '', coverAlt: '' },
+    items: { quote: '', name: '', role: '', rating: 5, date: '', photoUrl: '', photoAlt: '', coverUrl: '', coverAlt: '' },
   },
   portfolio: {
     items: { title: '', author: '', category: '', coverUrl: '', coverAlt: '', linkUrl: '' },
@@ -378,8 +378,25 @@ function Field({
       <div className={label ? 'mb-4' : ''}>
         {label && <h4 className="text-sm font-bold text-gray-800 mb-2">{label}</h4>}
         <div className={label ? 'pl-3 border-l-2 border-amber-200 space-y-1' : 'space-y-1'}>
-          {Object.entries(obj).map(([k, v]) => {
+          {[
+            ...Object.entries(obj),
+            // Show a "date" field even on items saved before it existed.
+            ...(shapeObj && 'date' in shapeObj && !('date' in obj) ? ([['date', '']] as [string, Json][]) : []),
+          ].map(([k, v]) => {
             const media = MEDIA_FIELDS[k];
+            if (k === 'date') {
+              return (
+                <div key={k} className="mb-3">
+                  <label className="block text-xs font-semibold text-gray-500 mb-1">Date (sorts newest first)</label>
+                  <input
+                    type="date"
+                    value={typeof v === 'string' ? v : ''}
+                    onChange={(e) => onChange({ ...obj, date: e.target.value })}
+                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:border-amber-500 focus:ring-1 focus:ring-amber-300 outline-none"
+                  />
+                </div>
+              );
+            }
             if (k === 'icon') {
               return (
                 <IconPickerField

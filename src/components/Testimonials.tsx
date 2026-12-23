@@ -12,7 +12,12 @@ import { go } from '../lib/basePath';
 // so the page never looks broken before real stories are added.
 export default function Testimonials({ page = false }: { page?: boolean }) {
   const { testimonials } = useContent();
-  const items = testimonials.items;
+  // Chronological: newest first; undated testimonials follow in entered order.
+  const time = (t: TestimonialItem) => (t.date ? Date.parse(t.date) || 0 : 0);
+  const items = testimonials.items
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => time(b.t) - time(a.t) || a.i - b.i)
+    .map(({ t }) => t);
   if (items.length === 0) {
     if (!page) return null;
     return (
@@ -74,6 +79,11 @@ export default function Testimonials({ page = false }: { page?: boolean }) {
         <div className="min-w-0 flex-1">
           <p className="font-bold text-gray-900">{t.name}</p>
           <p className="text-sm text-amber-700">{t.role}</p>
+          {t.date && !Number.isNaN(Date.parse(t.date)) && (
+            <p className="text-xs text-gray-400 mt-0.5">
+              {new Date(t.date).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
+            </p>
+          )}
         </div>
         {t.coverUrl && (
           <img

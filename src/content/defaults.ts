@@ -426,6 +426,9 @@ export interface TestimonialItem {
   name: string;
   role: string;
   rating: number;
+  // When the author gave the testimonial (YYYY-MM-DD). Testimonials are shown
+  // newest first; undated ones come after, in the order entered.
+  date?: string;
   // Optional — shown when set, so genuine quotes carry a face and a cover.
   photoUrl?: string;
   photoAlt?: string;

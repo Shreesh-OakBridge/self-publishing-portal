@@ -210,7 +210,9 @@ function bodyFor(route, post) {
     h.push(`<h1>${esc(c.testimonials.heading)}</h1><p>${esc(c.testimonials.subheading)}</p>`);
     h.push(
       c.testimonials.items
-        .map((t) => `<blockquote><p>${esc(t.quote)}</p><footer>— ${esc(t.name)}${t.role ? `, ${esc(t.role)}` : ''}</footer></blockquote>`)
+        .map((t, i) => ({ t, i, d: (t.date && Date.parse(t.date)) || 0 }))
+        .sort((x, y) => y.d - x.d || x.i - y.i)
+        .map(({ t }) => `<blockquote><p>${esc(t.quote)}</p><footer>— ${esc(t.name)}${t.role ? `, ${esc(t.role)}` : ''}</footer></blockquote>`)
         .join(''),
     );
   } else if (route === '/faq') {
