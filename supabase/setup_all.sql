@@ -326,12 +326,19 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_log_auth_insert ON auth.users;
-CREATE TRIGGER trg_log_auth_insert AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION log_auth_activity();
-DROP TRIGGER IF EXISTS trg_log_auth_update ON auth.users;
-CREATE TRIGGER trg_log_auth_update AFTER UPDATE ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION log_auth_activity();
+-- Supabase may not let the SQL Editor change triggers on auth.users
+-- ("must be owner of relation users"); skip quietly so the rest still runs.
+DO $$
+BEGIN
+  DROP TRIGGER IF EXISTS trg_log_auth_insert ON auth.users;
+  CREATE TRIGGER trg_log_auth_insert AFTER INSERT ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION log_auth_activity();
+  DROP TRIGGER IF EXISTS trg_log_auth_update ON auth.users;
+  CREATE TRIGGER trg_log_auth_update AFTER UPDATE ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION log_auth_activity();
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'Skipped auth.users activity triggers (not owner) — existing ones are kept.';
+END $$;
 
 -- ============================================================
 -- 7. Seed your admin email  (EDIT THIS to your admin's email)
