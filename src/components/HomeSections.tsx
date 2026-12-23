@@ -224,9 +224,13 @@ export function HomeMilestones() {
         </div>
 
         {m.stats.length > 0 && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-14">
+          // Centered row: any number of stats (e.g. 3) sits in the middle, wrapping 2-up on phones.
+          <div className="flex flex-wrap justify-center gap-3 mb-14">
             {m.stats.map((st, i) => (
-              <div key={i} className="rounded-2xl bg-white/5 border border-white/10 px-4 py-5 text-center">
+              <div
+                key={i}
+                className="w-[calc(50%-0.375rem)] md:w-[calc(25%-0.5625rem)] rounded-2xl bg-white/5 border border-white/10 px-4 py-5 text-center"
+              >
                 <p className="text-2xl sm:text-3xl font-bold text-amber-300 inline-flex items-center gap-1.5">
                   {st.value}
                   {st.info && <InfoTip text={st.info} />}
