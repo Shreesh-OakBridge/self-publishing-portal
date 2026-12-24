@@ -461,8 +461,8 @@ export function indexableRoutes(c: SiteContent, posts: BlogPostMeta[] = []): str
     '/portfolio',
     '/faq',
     '/about',
-    '/blog',
-    ...posts.map((p) => `/blog/${p.slug}`),
+    // Blog only once a post is published (it stays hidden until then).
+    ...(posts.length ? ['/blog', ...posts.map((p) => `/blog/${p.slug}`)] : []),
     ...(c.testimonials.items.length ? ['/testimonials'] : []),
     '/terms',
     '/privacy',

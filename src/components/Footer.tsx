@@ -7,8 +7,11 @@ import { supabase } from '../lib/supabase';
 import { withBase } from '../lib/basePath';
 import { linkKind, navigateToSection } from '../lib/navLinks';
 import { isHiddenLink } from '../lib/features';
+import { useHasBlogPosts } from '../lib/blogStatus';
 
 export default function Footer() {
+  // Blog link appears once the first post is published.
+  const hasBlog = useHasBlogPosts();
   const { footer, branding, navigation } = useContent();
 
   const socials = [
@@ -100,7 +103,7 @@ export default function Footer() {
                 <h4 className={heading}>{col.heading}</h4>
                 <ul className="space-y-3 text-sm">
                   {col.links
-                    .filter((l) => l.enabled && !isHiddenLink(l.url))
+                    .filter((l) => l.enabled && !isHiddenLink(l.url, { hasBlog }))
                     .map((l, i) => (
                       <li key={`${l.label}-${i}`}>
                         <FooterLink item={l} />

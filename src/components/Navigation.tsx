@@ -28,6 +28,7 @@ import { whatsappUrl } from '../lib/whatsapp';
 import { track } from '../lib/track';
 import { useWorkspaces } from '../lib/notifications';
 import { isHiddenLink } from '../lib/features';
+import { useHasBlogPosts } from '../lib/blogStatus';
 
 export default function Navigation() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -53,8 +54,10 @@ export default function Navigation() {
   const showNudgeDot = !!myPlan && !!planInfo.nextPlan && pricing.upgradeNudge.enabled;
   const [planOpen, setPlanOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  // Blog link appears once the first post is published.
+  const hasBlog = useHasBlogPosts();
   const headerItems = navigation.header.filter(
-    (it) => it.enabled && !isHiddenLink(it.url) && !(isMember && it.url === '/services'),
+    (it) => it.enabled && !isHiddenLink(it.url, { hasBlog }) && !(isMember && it.url === '/services'),
   );
   const requestUpgrade = () => {
     setPlanOpen(false);

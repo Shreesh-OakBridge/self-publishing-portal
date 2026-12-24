@@ -38,6 +38,7 @@ import GetStarted from './components/GetStarted';
 import AuthorDashboard from './components/AuthorDashboard';
 import Breadcrumbs from './components/Breadcrumbs';
 import { FEATURES } from './lib/features';
+import { useHasBlogPosts } from './lib/blogStatus';
 
 // Heavy / rarely-first-hit routes are code-split so they don't ship in the
 // initial public bundle — each downloads on demand when its route is opened.
@@ -169,6 +170,15 @@ function RoyaltyRoute() {
   return user ? <RoyaltyCalculator /> : <RoyaltyEstimator />;
 }
 
+// /blog stays hidden until the first post is published → homepage.
+function BlogGate() {
+  const has = useHasBlogPosts();
+  useEffect(() => {
+    if (has === false) window.location.replace(withBase('/'));
+  }, [has]);
+  return has ? <BlogList /> : null;
+}
+
 function SubPage({ children, crumb }: { children: ReactNode; crumb?: string }) {
   return (
     <div className="min-h-screen bg-white pb-16 md:pb-0">
@@ -283,7 +293,7 @@ function App() {
   if (path === '/blog')
     return (
       <SubPage crumb="Blog">
-        <BlogList />
+        <BlogGate />
       </SubPage>
     );
   if (path.startsWith('/blog/'))

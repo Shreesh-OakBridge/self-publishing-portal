@@ -128,7 +128,7 @@ const NAV = [
   ['/planner', 'Instant estimate'],
   ['/portfolio', 'Portfolio'],
   ['/faq', 'FAQ'],
-  ['/blog', 'Blog'],
+  ...(posts.length ? [['/blog', 'Blog']] : []),
   ['/about', 'About'],
 ];
 
@@ -325,7 +325,7 @@ const royaltyLine = c.pricing.plans.map((p) => `${p.royaltyRate}% (${p.name})`).
 const pageDesc = (r) => buildSeo(r, c).description;
 const llms = `# ${SITE_NAME} — Professional Self-Publishing in India (an imprint of OakBridge Publishing)
 
-> ${SITE_NAME} is a self-publishing service for authors in India and worldwide, backed by OakBridge Publishing's 30+ years of experience. It handles editing, cover and interior design, ISBN and barcode, printing, eBook publishing and distribution on Amazon, Flipkart and Kindle. Authors keep 100% of their rights, earn up to 80% print royalty and 100% eBook royalty, and work with a dedicated relationship manager.
+> ${SITE_NAME} is a self-publishing service for authors in India and worldwide, backed by its founders' 30+ years of combined publishing experience. It handles editing, cover and interior design, ISBN and barcode, printing, eBook publishing and distribution on Amazon, Flipkart and Kindle. Authors keep 100% of their rights, earn up to 80% print royalty and 100% eBook royalty, and work with a dedicated relationship manager.
 
 Key facts:
 - Plans: ${c.pricing.plans.map((p) => `${p.name} ${planPrice(p)}`).join('; ')}.
