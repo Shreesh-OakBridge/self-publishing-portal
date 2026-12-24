@@ -12,7 +12,7 @@ import { useHasBlogPosts } from '../lib/blogStatus';
 export default function Footer() {
   // Blog link appears once the first post is published.
   const hasBlog = useHasBlogPosts();
-  const { footer, branding, navigation } = useContent();
+  const { footer, branding, navigation, testimonials } = useContent();
 
   const socials = [
     { url: footer.social?.facebook, Icon: Facebook, label: 'Facebook' },
@@ -103,7 +103,11 @@ export default function Footer() {
                 <h4 className={heading}>{col.heading}</h4>
                 <ul className="space-y-3 text-sm">
                   {col.links
-                    .filter((l) => l.enabled && !isHiddenLink(l.url, { hasBlog }))
+                    .filter(
+                      (l) =>
+                        l.enabled &&
+                        !isHiddenLink(l.url, { hasBlog, hasTestimonials: testimonials.items.length > 0 }),
+                    )
                     .map((l, i) => (
                       <li key={`${l.label}-${i}`}>
                         <FooterLink item={l} />

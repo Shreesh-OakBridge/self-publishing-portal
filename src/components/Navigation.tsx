@@ -57,7 +57,10 @@ export default function Navigation() {
   // Blog link appears once the first post is published.
   const hasBlog = useHasBlogPosts();
   const headerItems = navigation.header.filter(
-    (it) => it.enabled && !isHiddenLink(it.url, { hasBlog }) && !(isMember && it.url === '/services'),
+    (it) =>
+      it.enabled &&
+      !isHiddenLink(it.url, { hasBlog, hasTestimonials: content.testimonials.items.length > 0 }) &&
+      !(isMember && it.url === '/services'),
   );
   const requestUpgrade = () => {
     setPlanOpen(false);

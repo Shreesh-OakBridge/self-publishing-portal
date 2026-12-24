@@ -9,10 +9,16 @@ export const FEATURES = {
 
 /**
  * Menu/footer links that point at a hidden feature (e.g. "Royalty Calculator"),
- * or at the Blog before its first post is published (pass `hasBlog`).
+ * at the Blog before its first post is published (pass `hasBlog`), or at
+ * Testimonials while there are none (pass `hasTestimonials`).
  */
-export function isHiddenLink(url: string | undefined, opts: { hasBlog?: boolean | null } = {}): boolean {
+export function isHiddenLink(
+  url: string | undefined,
+  opts: { hasBlog?: boolean | null; hasTestimonials?: boolean } = {},
+): boolean {
   if (!url) return false;
+  // Testimonials: hidden until the first one is added in Admin → Site Content.
+  if (/^(\/|#)testimonials\b/i.test(url) && opts.hasTestimonials === false) return true;
   if (!FEATURES.royaltyCalculator && /(^|\/|#)royalty(-calculator)?\b/i.test(url)) return true;
   if (/^(\/|#)blog\b/i.test(url) && opts.hasBlog !== true) return true;
   return false;

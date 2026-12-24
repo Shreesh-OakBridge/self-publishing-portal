@@ -1,6 +1,6 @@
 import { useEffect, ReactNode, Fragment, lazy, Suspense } from 'react';
 import { useAuth } from './lib/auth';
-import { useContent } from './content/ContentProvider';
+import { useContent, useContentLoading } from './content/ContentProvider';
 import { HOME_SECTIONS } from './content/defaults';
 import { stripBase, withBase } from './lib/basePath';
 import { useSeo } from './lib/seo';
@@ -170,6 +170,17 @@ function RoyaltyRoute() {
   return user ? <RoyaltyCalculator /> : <RoyaltyEstimator />;
 }
 
+// /testimonials stays hidden until the first testimonial is added → homepage.
+function TestimonialsGate() {
+  const { testimonials } = useContent();
+  const loading = useContentLoading();
+  const has = testimonials.items.length > 0;
+  useEffect(() => {
+    if (!loading && !has) window.location.replace(withBase('/'));
+  }, [loading, has]);
+  return has ? <Testimonials page /> : null;
+}
+
 // /blog stays hidden until the first post is published → homepage.
 function BlogGate() {
   const has = useHasBlogPosts();
@@ -305,7 +316,7 @@ function App() {
   if (path === '/testimonials')
     return (
       <SubPage crumb="Author Stories">
-        <Testimonials page />
+        <TestimonialsGate />
       </SubPage>
     );
   if (path === '/plans')

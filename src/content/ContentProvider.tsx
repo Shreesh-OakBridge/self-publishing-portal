@@ -60,3 +60,8 @@ export function ContentProvider({ children }: { children: ReactNode }) {
 export function useContent(): SiteContent {
   return useContext(ContentContext).content;
 }
+
+/** True until the saved CMS content has loaded (defaults are shown meanwhile). */
+export function useContentLoading(): boolean {
+  return useContext(ContentContext).loading;
+}
